@@ -1,0 +1,20 @@
+# Private local planning documents and operational data
+/unbenannter-project-design.md
+/unbenannter-architecture.md
+/private/
+/backups/
+/imports/
+/exports/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Generated build files
+node_modules/
+dist/
+.supabase/
+supabase/.temp/

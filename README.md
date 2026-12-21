@@ -1,2 +1,27 @@
-# unbenanter
-fantasy football website
+# Unbenannter
+
+A contract and auction-budget manager for a 12-team dynasty fantasy football league.
+
+## Development status
+
+The approved interface prototype is in [`prototype/`](prototype/). Open `prototype/index.html` in a browser; no installation or build is required. All prototype records are fictional, and changes are temporary simulations.
+
+## Architecture
+
+- GitHub Pages: static frontend, with no always-running application server.
+- Supabase: PostgreSQL ledger, authentication, row-level security and atomic database commands. Managed Discord OAuth is the proposed login.
+- Sleeper: read-only data source, reconciled by the commissioner; the contract ledger is authoritative for future contractual rights and auction accounting.
+- Keep contract rights separate from season-specific cap obligations. A locked charge never moves or changes through an ordinary cut or trade.
+- Store money as integer cents. Before the auction, every team must have at least $1 per vacant roster slot.
+- The retained roster and auction budget lock seven days before the auction. Later cuts affect future seasons only. Dead cap is 50% of salary in the first affected contract year and 25% in the second, never beyond the guaranteed term.
+- Guaranteed terms are one to three years; a three-year rookie deal may have a fourth-year option. Unassigned terms default to one year. Trades transfer remaining rights, options and future obligations; commissioner corrections are audited.
+- Maintain versioned SQL migrations and private, restorable backups.
+
+## Implementation sequence
+
+1. Validate a one-command contract-cut workflow with synthetic data, authentication, authorization, atomic accounting and audit history.
+2. Implement remaining approved workflows and regression tests.
+3. Reconcile and import real league records into a private database.
+4. Deploy the authenticated application and verify access controls.
+
+Do not commit actual league records, identity mappings, database credentials, private workbook links or backups. Public frontend configuration is not a substitute for server-side authorization.
