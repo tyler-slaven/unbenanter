@@ -2,24 +2,34 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const base = window.demoFixtures;
+  const mode = new URLSearchParams(location.search).get('mode');
+  const connected = mode === 'database' || (mode !== 'demo' && location.protocol !== 'file:');
   const state = {year:2027,team:1,sort:'team',ascending:true,poolStatus:'available',position:'all',query:'',page:1,preview:null};
-  let data = structuredClone(base), toastTimer;
+  let data = structuredClone(base), toastTimer, loadState=connected?'loading':'ready', loadError='', loadSequence=0;
   let playerIndex = new Map(data.directory.map(p=>[p.id,p]));
+  let obligationIndex = new Map(), summaryIndex = new Map();
   const view = $('#view'), dialog=$('#cut-dialog');
   const fmt = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Math.abs(cents)%100===0?0:2,maximumFractionDigits:2}).format(cents/100);
   const esc = value => String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const player = id => playerIndex.get(id);
   const team = id => data.teams.find(t=>t.id===Number(id));
-  const isSalary = (c,year) => year>=c.startYear && year<=c.endYear && (!c.releaseYear || year<c.releaseYear);
+  const salaryObligation = (c,year) => obligationIndex.get(`${c.id}:${year}`);
+  const isSalary = (c,year,payer) => {
+    if(connected){const o=salaryObligation(c,year);return o?.kind==='salary'&&(payer===undefined||o.teamId===payer);}
+    return (payer===undefined||c.teamId===payer)&&year>=c.startYear&&year<=c.endYear&&(!c.releaseYear||year<c.releaseYear);
+  };
+  const seasonInfo = (year=state.year) => data.seasons?.find(s=>s.year===year);
+  const seasonCap = () => seasonInfo()?.capCents??data.seasonCapCents;
   const canExercise = (c,year) => c.optionYear===year && !c.releaseYear;
   const money = (value,cls='') => `<span class="money ${cls}">${fmt(value)}</span>`;
-  const avatar = t => `<span class="team-avatar" style="--avatar:${t.color}">${esc(t.initials)}</span>`;
+  const avatar = t => `<span class="team-avatar" style="--avatar:${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#4678a5'}">${esc(t.initials)}</span>`;
   const teamLink = t => `<a href="#teams/${t.id}" class="team-link">${avatar(t)}<span class="team-name">${esc(t.name)}${t.id===data.demoTeamId?'<small class="team-subtitle">Your demo team</small>':''}</span></a>`;
   const metric = (label,value,detail='',cls='')=>`<article class="metric"><p class="metric-label">${esc(label)}</p><p class="metric-value ${cls}">${esc(value)}</p><p class="metric-detail">${esc(detail)}</p></article>`;
   const badge = (text,type)=>`<span class="table-status status-${type}"><span class="status-dot"></span>${esc(text)}</span>`;
   const heading = (title,subtitle,extra='')=>`<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${extra}</div>`;
 
   function stats(id,year=state.year,source=data){
+    if(connected)return summaryIndex.get(`${id}:${year}`);
     const rows=source.contracts.filter(c=>c.teamId===id&&isSalary(c,year));
     const salary=rows.reduce((a,c)=>a+c.salaryCents,0);
     const dead=source.charges.filter(c=>c.teamId===id&&c.year===year).reduce((a,c)=>a+c.cents,0);
@@ -32,15 +42,15 @@
     const pending=list.find(c=>canExercise(c,year));
     const released=list.find(c=>c.releaseYear&&c.releaseYear<=year);
     const expired=list.find(c=>c.endYear<year);
-    if(retained)return {...p,availability:'retained',contract:retained,reason:'Continuing contract'};
+    if(retained)return {...p,availability:'retained',contract:connected?{...retained,teamId:salaryObligation(retained,year).teamId}:retained,reason:'Continuing contract'};
     if(pending)return {...p,availability:'conditional',contract:pending,reason:'Fourth-year option'};
     return {...p,availability:'available',contract:null,reason:released?'Released':expired?'Expired contract':'Uncontracted'};
   }
   function allPool(year=state.year){return data.directory.map(p=>poolRecord(p,year));}
   function formatStatus(s){return s.ready?badge('Ready','ready'):badge(`${fmt(-s.discretionary)} short`,'shortfall');}
   function capBar(s){
-    const sal=Math.min(100,s.salary/data.seasonCapCents*100),dead=Math.min(100-sal,s.dead/data.seasonCapCents*100);
-    return `<div class="used-line"><span>${fmt(s.total)}</span><span class="quiet">${Math.round(s.total/data.seasonCapCents*100)}%</span></div><div class="cap-bar ${s.total>data.seasonCapCents?'over':''}" aria-label="Salary ${fmt(s.salary)}, dead cap ${fmt(s.dead)}"><span class="salary" style="width:${sal}%"></span><span class="dead" style="width:${dead}%"></span></div>`;
+    const cap=seasonCap(),sal=Math.min(100,s.salary/cap*100),dead=Math.min(100-sal,s.dead/cap*100);
+    return `<div class="used-line"><span>${fmt(s.total)}</span><span class="quiet">${Math.round(s.total/cap*100)}%</span></div><div class="cap-bar ${s.total>cap?'over':''}" aria-label="Salary ${fmt(s.salary)}, dead cap ${fmt(s.dead)}"><span class="salary" style="width:${sal}%"></span><span class="dead" style="width:${dead}%"></span></div>`;
   }
   function sortButton(key,label){
     return `<button type="button" class="sort ${state.sort===key?'active':''}" data-sort="${key}">${esc(label)}${state.sort===key?` ${state.ascending?'↑':'↓'}`:''}</button>`;
@@ -53,24 +63,27 @@
       return state.ascending?delta:-delta;
     });
   }
+  const calendarDate = (value,deadline=false) => value ? new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',...(deadline?{year:'numeric',hour:'numeric',minute:'2-digit'}:{})}).format(new Date(new Date(value).getTime()-(deadline?1:0)))+(deadline?' ET':'') : 'Not scheduled';
   function overview(){
     const all=data.teams.map(t=>stats(t.id)), ready=all.filter(s=>s.ready).length;
     const avg=Math.round(all.reduce((a,s)=>a+s.space,0)/all.length);
     const pool=allPool().filter(p=>p.availability==='available').length;
     const dead=all.reduce((a,s)=>a+s.dead,0);
     const title=`${state.year} league overview`;
-    return heading(title,`${data.teams.length} teams · ${fmt(data.seasonCapCents)} salary cap · ${state.year===data.openYear?'Offseason planning':'Future projection'}`,state.year===data.openYear?'<div class="deadline"><small>Offseason roster lock</small><strong>Aug 22, 2027 · 11:59 PM ET</strong></div>':'')+
-      `<div class="metric-grid">${metric('Auction readiness',`${ready} / 12`,`${12-ready} teams need to address a shortfall`,ready===12?'emphasis':'')}${metric('Average cap space',fmt(avg),'Across all 12 franchises','emphasis')}${metric('Auction inventory',`${pool}`,'Projected available players')}${metric('League dead cap',fmt(dead),`Projected ${state.year} charges`)}</div>
+    const season=seasonInfo(),lockLabel=connected?calendarDate(season?.cutoffAt,true):'Aug 22, 2027 · 11:59 PM ET';
+    const calendar=connected?[calendarDate(season?.cutoffAt?new Date(new Date(season.cutoffAt).getTime()-1):null),calendarDate(season?.auctionAt),calendarDate(season?.assignmentCutoffAt?new Date(new Date(season.assignmentCutoffAt).getTime()-1):null)]:['Aug 22','Aug 29','Sep 5'];
+    return heading(title,`${data.teams.length} teams · ${fmt(seasonCap())} salary cap · ${state.year===data.openYear?'Offseason planning':'Future projection'}`,state.year===data.openYear?`<div class="deadline"><small>Offseason roster lock</small><strong>${esc(lockLabel)}</strong></div>`:'')+
+      `<div class="metric-grid">${metric('Auction readiness',`${ready} / ${all.length}`,`${all.length-ready} teams need to address a shortfall`,ready===all.length?'emphasis':'')}${metric('Average cap space',fmt(avg),`Across all ${all.length} franchises`,'emphasis')}${metric('Auction inventory',`${pool}`,'Projected available players')}${metric('League dead cap',fmt(dead),`Projected ${state.year} charges`)}</div>
       <section class="card"><div class="section-heading"><div><h2>League cap table</h2><p>Retained contracts and projected auction budgets</p></div><div class="bar-explainer"><span><i class="swatch"></i>Salary</span><span><i class="swatch dead"></i>Dead cap</span></div></div>
       <div class="table-wrap"><table aria-label="League cap table"><thead><tr><th>${sortButton('team','Team')}</th><th class="number">${sortButton('count','Retained')}</th><th>${sortButton('total','Cap used')}</th><th class="number">${sortButton('space','Cap space')}</th><th class="number">${sortButton('slots','Open spots')}</th><th class="number">${sortButton('discretionary','Discretionary')}</th><th>Draft ready</th></tr></thead><tbody>
       ${sortedTeams().map(({t,s})=>`<tr class="${t.id===data.demoTeamId?'my-team-row':''}"><td>${teamLink(t)}</td><td class="number">${s.count}</td><td class="used-cell">${capBar(s)}</td><td class="number ${s.space<0?'bad':'good'}">${fmt(s.space)}</td><td class="number">${s.slots}</td><td class="number ${s.discretionary<0?'bad':''}">${fmt(s.discretionary)}</td><td>${formatStatus(s)}</td></tr>`).join('')}
       </tbody></table></div><div class="legend-row"><span>Discretionary budget = cap space minus $1 per open auction spot.</span><a class="table-link" href="#pool">View auction pool →</a></div></section>
       <div class="two-columns"><section class="card"><div class="section-heading"><div><h2>Recent league activity</h2></div><a href="#activity" class="table-link">All activity →</a></div><div class="summary-content"><ul class="mini-list timeline">${data.activity.slice(0,3).map(a=>`<li><div><div class="event-title">${esc(team(a.teamId).name)} · ${esc(a.player)}</div><div class="event-time">${esc(a.date)} · ${esc(a.detail)}</div></div><span class="badge">${esc(a.action)}</span></li>`).join('')}</ul></div></section>
-      <section class="card"><div class="section-heading"><h2>Offseason calendar</h2></div><div class="summary-content"><ul class="mini-list"><li><strong>Roster lock</strong><span class="detail">Aug 22</span></li><li><strong>Auction</strong><span class="detail">Aug 29</span></li><li><strong>Term assignments due</strong><span class="detail">Sep 5</span></li></ul></div></section></div>`;
+      <section class="card"><div class="section-heading"><h2>Offseason calendar</h2>${connected?'<span class="badge">Illustrative</span>':''}</div><div class="summary-content"><ul class="mini-list"><li><strong>Roster lock</strong><span class="detail">${esc(calendar[0])}</span></li><li><strong>Auction</strong><span class="detail">${esc(calendar[1])}</span></li><li><strong>Term assignments due</strong><span class="detail">${esc(calendar[2])}</span></li></ul></div></section></div>`;
   }
   function teamPage(id,my=false){
-    const t=team(id),s=stats(id),rows=data.contracts.filter(c=>c.teamId===id&&isSalary(c,state.year)).sort((a,b)=>b.salaryCents-a.salaryCents);
-    const isManager=my&&state.year===data.openYear;
+    const t=team(id),s=stats(id),rows=data.contracts.filter(c=>isSalary(c,state.year,id)).sort((a,b)=>b.salaryCents-a.salaryCents);
+    const isManager=!connected&&my&&state.year===data.openYear;
     const deadRows=data.charges.filter(c=>c.teamId===id&&c.year===state.year);
     const options=data.contracts.filter(c=>c.teamId===id&&canExercise(c,state.year));
     const yearCols=[state.year,state.year+1,state.year+2];
@@ -80,7 +93,7 @@
       `<div class="metric-grid">${metric('Available cap',fmt(s.space),`${fmt(s.minimum)} required for open spots`,s.space<0?'negative':'emphasis')}${metric('Retained salary',fmt(s.salary),`${s.count} contracted players`)}${metric('Dead cap',fmt(s.dead),'Prior contract releases')}${metric('Discretionary budget',fmt(s.discretionary),s.ready?'Auction ready':`${fmt(-s.discretionary)} below required minimum`,s.ready?'emphasis':'negative')}</div>
       <section class="card"><div class="section-heading"><div><h2>Contract roster</h2><p>${s.count} retained players · ${s.slots} open auction spots</p></div>${formatStatus(s)}</div>
       <div class="table-wrap"><table aria-label="Team contract roster"><thead><tr><th>Player</th><th class="number">Annual salary</th><th>Through</th>${yearCols.map((y,i)=>`<th class="number ${i===0?'column-year':''}">${y}</th>`).join('')}<th>Option</th>${isManager?'<th>Action</th>':''}</tr></thead><tbody>
-      ${rows.length?rows.map(c=>{const p=player(c.playerId);return `<tr><td><span class="player-name">${esc(p.name)}</span><span class="position-tag">${esc(p.position)}</span></td><td class="number">${fmt(c.salaryCents)}</td><td>${c.endYear}</td>${yearCols.map((y,i)=>`<td class="number ${i===0?'row-year':''}">${isSalary(c,y)?fmt(c.salaryCents):'<span class="quiet">—</span>'}</td>`).join('')}<td class="tag-option">${c.optionYear?`${c.optionYear} option`:'—'}</td>${isManager?`<td><button type="button" class="button ghost small" data-cut="${c.id}">Cut</button></td>`:''}</tr>`}).join(''):`<tr><td colspan="${isManager?8:7}" class="empty">No guaranteed contracts for ${state.year}.</td></tr>`}
+      ${rows.length?rows.map(c=>{const p=player(c.playerId);return `<tr><td><span class="player-name">${esc(p.name)}</span><span class="position-tag">${esc(p.position)}</span></td><td class="number">${fmt(c.salaryCents)}</td><td>${c.endYear}</td>${yearCols.map((y,i)=>`<td class="number ${i===0?'row-year':''}">${isSalary(c,y,id)?fmt(connected?salaryObligation(c,y).cents:c.salaryCents):'<span class="quiet">—</span>'}</td>`).join('')}<td class="tag-option">${c.optionYear?`${c.optionYear} option`:'—'}</td>${isManager?`<td><button type="button" class="button ghost small" data-cut="${c.id}">Cut</button></td>`:''}</tr>`}).join(''):`<tr><td colspan="${isManager?8:7}" class="empty">No guaranteed contracts for ${state.year}.</td></tr>`}
       </tbody></table></div><div class="legend-row"><span>Salary rows represent contractual obligations, not live Sleeper rosters.</span></div></section>`+
       (options.length?`<section class="card"><div class="section-heading"><h2>Conditional rookie options</h2></div><div class="summary-content"><ul class="mini-list">${options.map(c=>`<li><span><strong>${esc(player(c.playerId).name)}</strong> <span class="position-tag">${esc(player(c.playerId).position)}</span></span><span class="detail">${fmt(c.salaryCents)} if exercised</span></li>`).join('')}</ul></div></section>`:'')+
       `<section class="card"><div class="section-heading"><div><h2>Dead cap detail</h2><p>Charges stay with the team responsible for the release.</p></div></div><div class="table-wrap"><table><thead><tr><th>Player / source</th><th>Charge</th><th class="number">${state.year}</th></tr></thead><tbody>${deadRows.length?deadRows.map(r=>`<tr><td>${esc(r.player)}</td><td class="quiet">${esc(r.reason)}</td><td class="number">${fmt(r.cents)}</td></tr>`).join(''):'<tr><td colspan="3" class="empty">No dead cap this season.</td></tr>'}</tbody></table></div></section>`;
@@ -88,7 +101,7 @@
   function poolPage(){
     const pool=allPool(), count=type=>pool.filter(p=>p.availability===type).length;
     return heading(`${state.year} auction pool`,'Contractual availability based on projected commitments. No live Sleeper data.')+
-      `<div class="metric-grid">${metric('Available',String(count('available')),'Confirmed eligible in demo','emphasis')}${metric('Conditional',String(count('conditional')),'Pending rookie options')}${metric('Retained',String(count('retained')),'Continuing contracts')}${metric('League cap space',fmt(data.teams.reduce((a,t)=>a+stats(t.id).space,0)),'Projected total')}</div>
+      `<div class="metric-grid">${metric('Available',String(count('available')),connected?'Available in development ledger':'Confirmed eligible in demo','emphasis')}${metric('Conditional',String(count('conditional')),'Pending rookie options')}${metric('Retained',String(count('retained')),'Continuing contracts')}${metric('League cap space',fmt(data.teams.reduce((a,t)=>a+stats(t.id).space,0)),'Projected total')}</div>
       <section class="card"><div class="section-heading"><div><h2>Player inventory</h2><p>Search, filter, and view contract availability.</p></div></div><div class="search-toolbar"><input id="pool-search" class="search" type="search" placeholder="Search players…" aria-label="Search players" value="${esc(state.query)}"><div class="filters"><select id="position-filter" class="select" aria-label="Filter position">${[['all','All positions'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']].map(([v,l])=>`<option value="${v}" ${state.position===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="tabs" role="group" aria-label="Availability">${[['available','Available'],['conditional','Conditional'],['retained','Retained'],['all','All']].map(([v,l])=>`<button type="button" class="tab ${state.poolStatus===v?'active':''}" data-pool-status="${v}">${l}</button>`).join('')}</div></div><div id="pool-results"></div></section>`;
   }
   function renderPoolList(){
@@ -101,10 +114,12 @@
     holder.innerHTML=`<div class="table-wrap"><table aria-label="Auction inventory"><thead><tr><th>Player</th><th>Position</th><th>Availability</th><th>Contract holder</th><th>Reason</th><th class="number">Salary</th></tr></thead><tbody>${items.length?items.map(p=>`<tr><td class="player-name">${esc(p.name)}</td><td><span class="position-tag" style="margin:0">${esc(p.position)}</span></td><td>${badge(label[p.availability],p.availability)}</td><td>${p.contract?esc(team(p.contract.teamId).name):'—'}</td><td class="quiet">${esc(p.reason)}</td><td class="number">${p.contract?fmt(p.contract.salaryCents):'—'}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">No players match these filters.</td></tr>'}</tbody></table></div><div class="legend-row"><span class="pagination-info">${pool.length?`${(state.page-1)*size+1}–${Math.min(state.page*size,pool.length)} of ${pool.length}`:'0 players'}</span><div class="page-controls"><button class="button secondary small" type="button" data-page="prev" ${state.page===1?'disabled':''}>Previous</button><button class="button secondary small" type="button" data-page="next" ${state.page>=pages?'disabled':''}>Next</button></div></div>`;
   }
   function activityPage(){
-    return heading('League activity','A public, demo-only record of contract decisions.')+
+    return heading('League activity',connected?'Public contract decisions from the fictional development ledger.':'A public, demo-only record of contract decisions.')+
       `<section class="card"><div class="section-heading"><h2>Transactions and actions</h2></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Team</th><th>Player / action</th><th>Type</th><th>Detail</th></tr></thead><tbody>${data.activity.map(a=>`<tr><td class="quiet">${esc(a.date)}</td><td>${teamLink(team(a.teamId))}</td><td class="player-name">${esc(a.player)}</td><td><span class="badge">${esc(a.action)}</span></td><td>${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function commissionerPage(){
+    if(connected)return heading('Commissioner','Commissioner access requires a verified Discord sign-in.')+
+      '<section class="card"><div class="summary-content"><p>Administration is disabled in this development preview. Public auction readiness is available on the league overview.</p><a href="#overview" class="table-link">View league overview →</a></div></section>';
     const rows=data.teams.map(t=>({t,s:stats(t.id)}));
     const fail=rows.filter(({s})=>!s.ready);
     return heading('Commissioner','Review projected auction readiness before roster lock. This view is illustrative and not an authenticated admin area.',`<button type="button" class="button secondary" data-export>Export demo CSV</button>`)+
@@ -114,9 +129,36 @@
   }
   function route(){let hash=location.hash.slice(1)||'overview';let [name,id]=hash.split('/');if(!['overview','teams','pool','activity','my-team','commissioner'].includes(name))name='overview';if(name==='teams'&&team(id))state.team=Number(id);return name;}
   function render(){
+    if(connected&&loadState!=='ready'){
+      view.innerHTML=heading('Development database',loadState==='loading'?'Loading the fictional league ledger…':'Could not connect to Supabase.')+
+        (loadState==='error'?`<section class="card"><div class="summary-content"><p>${esc(loadError)} No demo records are being shown as database data.</p><button class="button secondary" data-retry type="button">Retry connection</button> <a href="?mode=demo" class="table-link">Open offline demo</a></div></section>`:'');
+      return;
+    }
     const page=route();document.querySelectorAll('#nav a').forEach(a=>{const active=a.dataset.route===page;a.classList.toggle('active',active);active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});
-    view.innerHTML=page==='overview'?overview():page==='teams'?teamPage(state.team):page==='my-team'?teamPage(data.demoTeamId,true):page==='pool'?poolPage():page==='activity'?activityPage():commissionerPage();
+    const phase=seasonInfo()?.phase;
+    $('#phase-label').textContent=state.year+' '+(phase==='draft_locked'?'roster locked':phase==='active'?'active':state.year===data.openYear?'offseason':'projection');
+    const signInRequired=heading('My team','Sign in with Discord to manage your own contracts.')+'<section class="card"><div class="summary-content"><p>Manager sign-in is not enabled in this development preview. Until authentication is verified, contract decisions are read-only.</p><a class="table-link" href="#teams">Browse team rosters →</a> · <a class="table-link" href="?mode=demo#my-team">Try the offline cut simulation →</a></div></section>';
+    view.innerHTML=page==='overview'?overview():page==='teams'?teamPage(state.team):page==='my-team'?(connected?signInRequired:teamPage(data.demoTeamId,true)):page==='pool'?poolPage():page==='activity'?activityPage():commissionerPage();
     if(page==='pool')renderPoolList();
+  }
+  async function loadDatabase(){
+    const seq=++loadSequence;
+    loadState='loading';$('#source-label').textContent='Connecting…';$('#season').disabled=true;$('#reset-demo').disabled=true;render();
+    try {
+      const snapshot=await window.leagueBackend.load();
+      if(seq!==loadSequence)return;
+      const summaries=new Map(snapshot.summaries.map(s=>[`${s.teamId}:${s.year}`,s]));
+      if(!snapshot.seasons.length||!snapshot.seasons.every(s=>snapshot.teams.every(t=>summaries.has(`${t.id}:${s.year}`))))throw Error('Incomplete team-season totals.');
+      data=snapshot;summaryIndex=summaries;playerIndex=new Map(data.directory.map(p=>[p.id,p]));
+      obligationIndex=new Map(data.obligations.map(o=>[`${o.contractId}:${o.year}`,o]));
+      if(!data.seasons.some(s=>s.year===state.year))state.year=data.openYear;
+      if(!team(state.team))state.team=data.teams[0].id;
+      $('#season').innerHTML=data.seasons.map(s=>`<option value="${s.year}">${s.year}</option>`).join('');$('#season').value=String(state.year);
+      $('#source-label').textContent='Development database';
+      $('#source-footer').textContent='Connected to Supabase · Fictional league records · Read-only · Updated '+new Date(data.snapshotAt).toLocaleString('en-US');
+      loadState='ready';
+    }catch(error){if(seq!==loadSequence)return;loadState='error';loadError=error.message||'Connection failed.';$('#source-label').textContent='Database unavailable';$('#source-footer').textContent='No database records loaded.';}
+    finally{if(seq===loadSequence){$('#reset-demo').disabled=false;$('#season').disabled=loadState!=='ready';render();}}
   }
   function simulateCut(source,contractId){
     const c=source.contracts.find(c=>c.id===contractId);
@@ -131,7 +173,7 @@
     return {c,changes};
   }
   function openCut(contractId){
-    if(state.year!==data.openYear||route()!=='my-team')return;
+    if(connected||state.year!==data.openYear||route()!=='my-team')return;
     const current=data.contracts.find(c=>c.id===contractId);if(!current)return;
     const p=player(current.playerId),copy=structuredClone(data),result=simulateCut(copy,contractId),before=stats(current.teamId,state.year),after=stats(current.teamId,state.year,copy);
     state.preview={contractId,copy,result};
@@ -140,7 +182,7 @@
     dialog.returnValue='';dialog.showModal();
   }
   function toast(message){const node=$('#toast');node.textContent=message;node.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{node.hidden=true},3900);}
-  function reset(){data=structuredClone(base);playerIndex=new Map(data.directory.map(p=>[p.id,p]));state.preview=null;state.page=1;state.year=2027;$('#season').value='2027';render();toast('Demo data reset.');}
+  function reset(){if(connected){loadDatabase();return;}data=structuredClone(base);playerIndex=new Map(data.directory.map(p=>[p.id,p]));state.preview=null;state.page=1;state.year=2027;$('#season').value='2027';render();toast('Demo data reset.');}
   function exportCsv(){
     const csvLine=row=>row.map(v=>`"${String(v).replaceAll('"','""')}"`).join(',');
     const csv=[['Team','Season','Retained salary cents','Dead cap cents','Available budget cents','Required open slots','Ready'],...data.teams.map(t=>{const s=stats(t.id);return [t.name,state.year,s.salary,s.dead,s.space,s.slots,s.ready?'yes':'no'];})].map(csvLine).join('\r\n');
@@ -151,6 +193,7 @@
   $('#reset-demo').addEventListener('click',reset);
   view.addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button||button.disabled)return;
+    if(button.hasAttribute('data-retry')){loadDatabase();return;}
     if(button.dataset.sort){const key=button.dataset.sort;if(state.sort===key)state.ascending=!state.ascending;else{state.sort=key;state.ascending=key==='team';}render();return;}
     if(button.dataset.poolStatus){state.poolStatus=button.dataset.poolStatus;state.page=1;render();return;}
     if(button.dataset.page){state.page+=button.dataset.page==='next'?1:-1;renderPoolList();return;}
@@ -164,12 +207,17 @@
     if(e.target.id==='team-picker'){state.team=Number(e.target.value);location.hash=`teams/${state.team}`;}
   });
   dialog.addEventListener('close',()=>{
-    if(dialog.returnValue==='confirm'&&state.preview){
+    if(!connected&&dialog.returnValue==='confirm'&&state.preview){
       const {copy,result}=state.preview;data=copy;
       data.activity.unshift({date:'Demo session',teamId:result.c.teamId,player:player(result.c.playerId).name,action:'Cut',detail:`Released ${data.openYear}+ rights; ${fmt(result.changes.reduce((a,r)=>a+r.after,0))} total dead cap`});
       render();toast('Simulated cut recorded. No live data was changed.');
     }
     state.preview=null;
   });
-  render();
+  if(connected){
+    $('#profile-avatar').textContent='V';$('#profile-title').textContent='Development viewer';$('#profile-detail').textContent='Fictional records · Read-only';
+    $('#reset-demo').textContent='Refresh database';$('#mode-link').href='?mode=demo';$('#mode-link').textContent='Offline demo';
+    $('#footer-mode-link').href='?mode=demo';$('#footer-mode-link').textContent='Offline demo';
+    $('#source-footer').textContent='Connecting to the development database…';loadDatabase();
+  }else{$('#mode-link').href='?mode=database';$('#mode-link').textContent='Development database';render();}
 })();

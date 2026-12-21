@@ -6,7 +6,7 @@ A contract and auction-budget manager for a 12-team dynasty fantasy football lea
 
 The approved interface prototype is in [`prototype/`](prototype/). Open `prototype/index.html` in a browser; no installation or build is required. All prototype records are fictional, and changes are temporary simulations.
 
-The hosted development database has a tested [contract-cut proof of concept](supabase/spikes/). It is not connected to the prototype yet. No real league records or accounts have been imported.
+The hosted development database has a tested [contract-cut proof of concept and public read endpoint](supabase/spikes/). The interface defaults to persistent, read-only fictional database records when served over HTTP(S); use `?mode=demo` for the original standalone simulation. No real league records or accounts have been imported. Discord login and authenticated manager mutations are not yet connected to the interface.
 
 ## Architecture
 

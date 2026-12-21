@@ -1,7 +1,9 @@
-# Unbenannter static interface prototype
+# Unbenannter development interface
 
-Open `index.html` directly in a browser. The prototype has no build step, dependencies, API keys, backend, or live league information. It can also be served from any static web host, including GitHub Pages.
+There is no build step or runtime dependency. Open `index.html` directly in a browser for the offline demo. When served over HTTP(S), the app defaults to the connected, read-only development database. Use `?mode=database` to explicitly connect or `?mode=demo` to explicitly simulate. All league records are fictional.
 
-The mock data is fictional. Switching seasons, browsing teams, filtering the auction pool, and confirming a simulated cut work within the current browser session. Refreshing the page or selecting Reset demo restores the fixture. The commissioner page's CSV export is a demo export, not a live backup. There is no authentication or persistent storage.
+In connected mode, a single public RPC returns the persistent player directory, contract rights, per-year cap obligations, server-computed team budgets, season dates and sanitized activity. The frontend uses only a project URL and publishable key. Manager and commissioner changes are unavailable until Discord authentication and membership authorization have been tested. Errors are shown explicitly; the interface never silently falls back to fixture records.
 
-The visual design is a prototype for stakeholder review, not the production MVP. Only after the UI is approved and backend/security behavior validated will we connect a trusted contract ledger and real league data.
+Offline mode still supports simulated cuts, search, seasons and demo CSV export; refresh or Reset demo restores the original fixture. No actual Sleeper data is accessed. The development preview is not the production MVP.
+
+Run `node prototype/smoke.test.cjs` from the repository root to exercise the request shape, rendering, guarded routes, connection failures and offline cut. An optional path to a JSON snapshot from the development RPC tests the real database payload without making network requests. HTTP/CORS and actual Discord login require a hosted browser test.

@@ -7,6 +7,7 @@
   <title>Unbenannter · Contract League</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="demo-data.js"></script>
+  <script defer src="backend.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -25,18 +26,19 @@
         <a href="#commissioner" data-route="commissioner"><span class="nav-icon" aria-hidden="true">⚙</span>Commissioner</a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="demo-profile"><span class="team-avatar demo-avatar">D</span><span><strong>Demo manager</strong><small>Sample data only</small></span></div>
+        <div class="demo-profile"><span class="team-avatar demo-avatar" id="profile-avatar">D</span><span><strong id="profile-title">Demo manager</strong><small id="profile-detail">Sample data only</small></span></div>
         <button id="reset-demo" class="reset-button" type="button">Reset demo</button>
+        <a id="mode-link" class="reset-button" href="?mode=database">Connect to development</a>
       </div>
     </aside>
     <main class="main">
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">U</span><strong>UNBENANNTER</strong></div>
-        <div class="topbar-context"><span class="phase-dot"></span><span>2027 offseason</span><span class="topbar-separator"></span><span class="demo-label">Interactive prototype</span></div>
+        <div class="topbar-context"><span class="phase-dot"></span><span id="phase-label">2027 offseason</span><span class="topbar-separator"></span><span class="demo-label" id="source-label">Interactive prototype</span></div>
         <label class="season-select">Season <select id="season" aria-label="View season"><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option></select></label>
       </header>
       <div id="view" class="content" tabindex="-1"></div>
-      <footer class="footer">Demo league data · No accounts, live records, or persistent changes</footer>
+      <footer class="footer"><span id="source-footer">Demo league data · No accounts, live records, or persistent changes</span> · <a id="footer-mode-link" class="table-link" href="?mode=database">Development database</a></footer>
     </main>
   </div>
   <dialog id="cut-dialog" aria-labelledby="dialog-title">
