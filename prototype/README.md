@@ -15,3 +15,7 @@ Run `node prototype/smoke.test.cjs` from the repository root to exercise the req
 ## Acceptance test
 
 Open the hosted **My team** route, sign in with Discord, and request a fictional franchise. Verify a new account is pending and has no cut access. The database owner must independently identify the actual commissioner account before inserting its UID into the private commissioner table. After approval, preview a cut, confirm it, refresh, and verify the persistent ledger. Keep all identities out of GitHub.
+
+### Season controls
+
+The commissioner configures an Eastern auction date. The roster/auction budget and pool lock at 11:59 PM Eastern 14 calendar days before the auction, even if a franchise is short of the $1-per-vacancy minimum. Trades are frozen until auction finalization; late cuts only affect uncommitted future years. The database applies the cutoff on reads and materializes it on the next valid mutation or commissioner confirmation. Closing a finalized active season archives the contract ledger and opens the next offseason, without requiring an auction date yet. Auction import/finalization and historical Sleeper standings are not implemented. Development-only fixtures; do not close the real season here.

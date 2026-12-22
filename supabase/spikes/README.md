@@ -20,3 +20,7 @@ Anonymous-role SQL verification confirmed that the snapshot returns the projecte
 ## Commissioner contract actions
 
 After `contract-cut.sql`, `read-snapshot.sql`, and `franchise-claims.sql`, apply `commissioner-actions.sql`. Run `commissioner-actions.test.sql` against the seeded development ledger; its synthetic accounts, trades, reversals, and lock are rolled back. Commissioner previews and confirmations use the same financial-write lock and revision checks as manager cuts. The correction workflow reverses an entire recorded action only while all affected rights and charges remain reversible; it cannot arbitrarily edit a salary, term, or historical charge. Correction reasons are stored in the private event payload; the public activity feed exposes sanitized player-level actions only.
+
+### Season controls
+
+The commissioner configures an Eastern auction date. The roster/auction budget and pool lock at 11:59 PM Eastern 14 calendar days before the auction, even if a franchise is short of the $1-per-vacancy minimum. Trades are frozen until auction finalization; late cuts only affect uncommitted future years. The database applies the cutoff on reads and materializes it on the next valid mutation or commissioner confirmation. Closing a finalized active season archives the contract ledger and opens the next offseason, without requiring an auction date yet. Auction import/finalization and historical Sleeper standings are not implemented. Development-only fixtures; do not close the real season here.
