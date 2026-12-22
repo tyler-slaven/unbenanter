@@ -44,3 +44,17 @@ body{min-width:0}
 .claim-row small{color:var(--muted);font-size:12px}
 .discord-button{background:#4054ba;border-color:#4054ba}
 @media(max-width:520px){.account-form{align-items:stretch}.account-form .button{width:100%}.account-actions .button{flex:1}.claim-row{align-items:flex-start}}
+
+/* Commissioner entry forms keep the two trade sides usable on touch screens. */
+.trade-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0 18px}
+.trade-side{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.trade-side legend{font-weight:700;padding:0 5px}
+.admin-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650;color:var(--muted);min-width:0}
+.admin-label select,.admin-label textarea{width:100%;min-width:0;font-size:16px;min-height:44px}
+.admin-label textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:7px;padding:10px;resize:vertical;color:var(--ink);background:#fff}
+.trade-list{margin:10px 0;max-height:300px;overflow:auto;overscroll-behavior:contain}
+.trade-player{display:flex;gap:10px;align-items:center;padding:9px 4px;min-height:48px;border-bottom:1px solid var(--line);cursor:pointer}
+.trade-player input{width:21px;height:21px;flex-shrink:0;accent-color:var(--green)}
+.trade-player small,.dialog-table small{display:block;font-size:12px;color:var(--muted)}
+.admin-form{display:grid;gap:13px}.admin-form .button{justify-self:start}
+@media(max-width:640px){.trade-grid{grid-template-columns:1fr}.trade-list{max-height:224px}.admin-form .button,#trade-form>.button{width:100%}}

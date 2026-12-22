@@ -6,6 +6,8 @@ In connected mode, a single public RPC returns the persistent player directory, 
 
 The auction UI shows available budget, open roster spots, and readiness (including true shortfalls), not a separate discretionary-budget metric. The server still computes readiness against the $1-per-vacancy minimum.
 
+Commissioners can preview and record one-way or two-way trades of future contract rights and preview an audited reversal of a recorded cut or trade. A correction requires a reason and cannot rewrite committed charges or a subsequently changed contract. Only the commissioner can access the commands and source-event list. No Sleeper writes. Rookie option exercise itself is deferred, but available options follow a trade.
+
 Offline mode still supports simulated cuts, search, seasons and demo CSV export; refresh or Reset demo restores the original fixture. No actual Sleeper data is accessed. The development preview is not the production MVP.
 
 Run `node prototype/smoke.test.cjs` from the repository root to exercise the request shape, rendering, guarded routes, connection failures and offline cut. An optional path to a JSON snapshot from the development RPC tests the real database payload without making network requests. HTTP/CORS and actual Discord login require a hosted browser test.
