@@ -43,7 +43,7 @@ begin
     then raise exception 'Development fixture must only be seeded into the empty spike'; end if;
   insert into ledger_spike.season(year,cap_cents,required_slots,phase,cutoff_at,auction_at,assignment_cutoff_at) values
     (2025,20000,19,'closed',null,null,null),(2026,20000,19,'closed',null,null,null),
-    (2027,20000,19,'offseason_open','2027-08-23T04:00:00Z','2027-08-29T23:59:00-04:00','2027-09-06T04:00:00Z'),
+    (2027,20000,19,'offseason_open','2027-08-16T04:00:00Z','2027-08-29T23:59:00-04:00','2027-09-06T04:00:00Z'),
     (2028,20000,19,'planned',null,null,null),(2029,20000,19,'planned',null,null,null);
   insert into ledger_spike.league_state(id,working_year,latest_committed_year) values(true,2027,2026);
   insert into ledger_spike.team(id,name,initials,color) select * from jsonb_to_recordset(f->'teams') x(id integer,name text,initials text,color text);
