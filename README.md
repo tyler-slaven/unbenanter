@@ -15,7 +15,7 @@ The hosted development database has a tested [contract-cut proof of concept and 
 - Sleeper: read-only data source, reconciled by the commissioner; the contract ledger is authoritative for future contractual rights and auction accounting.
 - Keep contract rights separate from season-specific cap obligations. A locked charge never moves or changes through an ordinary cut or trade.
 - Store money as integer cents. Before the auction, every team must have at least $1 per vacant roster slot.
-- The retained roster and auction budget lock seven days before the auction. Later cuts affect future seasons only. Dead cap is 50% of salary in the first affected contract year and 25% in the second, never beyond the guaranteed term.
+- The retained roster and auction budget lock fourteen days before the auction. Later cuts affect future seasons only. Dead cap is 50% of salary in the first affected contract year and 25% in the second, never beyond the guaranteed term.
 - Guaranteed terms are one to three years; a three-year rookie deal may have a fourth-year option. Unassigned terms default to one year. Trades transfer remaining rights, options and future obligations; commissioner corrections are audited.
 - Maintain versioned SQL migrations and private, restorable backups.
 
@@ -33,3 +33,7 @@ The hosted development database has a tested [contract-cut proof of concept and 
 4. Deploy the authenticated application and verify access controls.
 
 Do not commit actual league records, identity mappings, database credentials, private workbook links or backups. Public frontend configuration is not a substitute for server-side authorization.
+
+### Season controls
+
+The commissioner configures an Eastern auction date. The roster/auction budget and pool lock at 11:59 PM Eastern 14 calendar days before the auction, even if a franchise is short of the $1-per-vacancy minimum. Trades are frozen until auction finalization; late cuts only affect uncommitted future years. The database applies the cutoff on reads and materializes it on the next valid mutation or commissioner confirmation. Closing a finalized active season archives the contract ledger and opens the next offseason, without requiring an auction date yet. Auction import/finalization and historical Sleeper standings are not implemented. Development-only fixtures; do not close the real season here.
