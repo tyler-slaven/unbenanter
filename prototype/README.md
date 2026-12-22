@@ -4,6 +4,8 @@ There is no build step; the sole external runtime dependency is the pinned offic
 
 In connected mode, a single public RPC returns the persistent player directory, contract rights, per-year cap obligations, server-computed team budgets, season dates and sanitized activity. The frontend uses only a project URL and publishable key. Signed-out viewers are read-only. Signed-in users request a franchise; an explicitly bootstrapped commissioner approves or declines. Approved managers may preview and confirm cuts in their own fictional roster. Email delivery needs configuration. Never promote the first signup automatically. Errors are shown explicitly; the interface never silently falls back to fixture records.
 
+The auction UI shows available budget, open roster spots, and readiness (including true shortfalls), not a separate discretionary-budget metric. The server still computes readiness against the $1-per-vacancy minimum.
+
 Offline mode still supports simulated cuts, search, seasons and demo CSV export; refresh or Reset demo restores the original fixture. No actual Sleeper data is accessed. The development preview is not the production MVP.
 
 Run `node prototype/smoke.test.cjs` from the repository root to exercise the request shape, rendering, guarded routes, connection failures and offline cut. An optional path to a JSON snapshot from the development RPC tests the real database payload without making network requests. HTTP/CORS and actual Discord login require a hosted browser test.
