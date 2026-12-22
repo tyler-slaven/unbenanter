@@ -4,7 +4,7 @@
   const base = window.demoFixtures;
   const mode = new URLSearchParams(location.search).get('mode');
   const connected = mode === 'database' || (mode !== 'demo' && location.protocol !== 'file:');
-  const state = {year:2027,team:1,sort:'team',ascending:true,poolStatus:'available',position:'all',query:'',page:1,preview:null};
+  const state = {year:connected?null:2027,team:1,sort:'team',ascending:true,poolStatus:'available',position:'all',query:'',page:1,preview:null};
   let data = structuredClone(base), toastTimer, loadState=connected?'loading':'ready', loadError='', loadSequence=0;
   let authStatus=connected?'loading':'signed-out', authError='', account=null, accountEmail='', claims=[], adminEvents=[], authSequence=0, authBusy=false, cutBusy=false;
   const auth=window.leagueAuth;
@@ -145,7 +145,12 @@
     const candidates=tradeCandidates(id);
     return `<fieldset class="trade-side"><legend>Team ${key.toUpperCase()}</legend><label class="admin-label">Franchise<select class="select" name="team-${key}" data-trade-team="${key}">${data.teams.map(t=>`<option value="${t.id}" ${t.id===id?'selected':''} ${t.id===other?'disabled':''}>${esc(t.name)}</option>`).join('')}</select></label><div class="trade-list">${candidates.length?candidates.map(c=>`<label class="trade-player"><input type="checkbox" name="send-${key}" value="${esc(c.id)}"><span><strong>${esc(player(c.playerId).name)}</strong><small>${fmt(c.salaryCents)} · through ${c.endYear}${c.optionYear?` · ${c.optionYear} option`:''}</small></span></label>`).join(''):'<p class="quiet">No future contract rights.</p>'}</div></fieldset>`;
   }
-  const dateInput = value => value?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value)):'';
+  const dateInput = value => {
+    if(!value)return '';
+    const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));
+    const part=type=>parts.find(p=>p.type===type).value;
+    return part('year')+'-'+part('month')+'-'+part('day');
+  };
   function historyPage(){
     const s=seasonInfo(),rows=sortedTeams();
     return heading(state.year+' league overview','Closed season. Read-only contract ledger archive; not final Sleeper standings.')+

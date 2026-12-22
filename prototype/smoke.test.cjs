@@ -91,6 +91,11 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.match(lockedAdmin.node('#view').innerHTML,/Trade entry is frozen/);
   assert.match(lockedAdmin.node('#view').innerHTML,/Record due roster lock/);
   assert.doesNotMatch(lockedAdmin.node('#view').innerHTML,/id="trade-form"/);
+  const archive={directory:afterTrade.directory,contracts:afterTrade.contracts,obligations:afterTrade.obligations.filter(o=>o.year===2027),summaries:afterTrade.summaries.filter(o=>o.year===2027)};
+  const rolled=screen({snapshot:{...afterTrade,openYear:2028,seasons:[{...afterTrade.seasons[0],phase:'closed',closedAt:'2028-01-01T05:00:00Z',archive}, {...afterTrade.seasons[1],phase:'offseason_open'}],summaries:afterTrade.summaries.filter(o=>o.year===2028),obligations:afterTrade.obligations.filter(o=>o.year===2028)}});await tick();
+  assert.match(rolled.node('#view').innerHTML,/2028 league overview/);
+  rolled.changeYear(2027);assert.match(rolled.node('#view').innerHTML,/Final cap ledger/);
+  rolled.route('#teams/2');assert.match(rolled.node('#view').innerHTML,/Traded Player/);assert.doesNotMatch(rolled.node('#view').innerHTML,/data-cut=/);
   manager.route('#commissioner');assert.doesNotMatch(manager.node('#view').innerHTML,/trade-form|correction-form/);
   if(testSnapshot.seasons.length>1){live.route('#overview');live.changeYear(testSnapshot.seasons[1].year);assert.ok(live.node('#view').innerHTML.includes(testSnapshot.seasons[1].year+' league overview'));}
   const failure=screen({fetchError:true});await tick();assert.match(failure.node('#view').innerHTML,/HTTP 503/);assert.doesNotMatch(failure.node('#view').innerHTML,/Fourth &amp; Long/);
