@@ -14,9 +14,9 @@
   const view = $('#view'), dialog=$('#cut-dialog');
   const fmt = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Math.abs(cents)%100===0?0:2,maximumFractionDigits:2}).format(cents/100);
   const esc = value => String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const player = id => playerIndex.get(id);
+  const player = id => seasonInfo()?.archive?.directory.find(p=>p.id===id)??playerIndex.get(id);
   const team = id => data.teams.find(t=>t.id===Number(id));
-  const salaryObligation = (c,year) => obligationIndex.get(`${c.id}:${year}`);
+  const salaryObligation = (c,year) => seasonInfo(year)?.archive?.obligations.find(o=>o.contractId===c.id)??obligationIndex.get(`${c.id}:${year}`);
   const isSalary = (c,year,payer) => {
     if(connected){const o=salaryObligation(c,year);return o?.kind==='salary'&&(payer===undefined||o.teamId===payer);}
     return (payer===undefined||c.teamId===payer)&&year>=c.startYear&&year<=c.endYear&&(!c.releaseYear||year<c.releaseYear);
@@ -40,7 +40,7 @@
     return {salary,dead,total,space,slots,minimum,discretionary:space-minimum,count:rows.length,ready:space>=minimum};
   }
   function poolRecord(p,year=state.year){
-    const list=data.contracts.filter(c=>c.playerId===p.id);
+    const list=(seasonInfo(year)?.archive?.contracts??data.contracts).filter(c=>c.playerId===p.id);
     const retained=list.find(c=>isSalary(c,year));
     const pending=list.find(c=>canExercise(c,year));
     const released=list.find(c=>c.releaseYear&&c.releaseYear<=year);
@@ -49,7 +49,7 @@
     if(pending)return {...p,availability:'conditional',contract:pending,reason:'Fourth-year option'};
     return {...p,availability:'available',contract:null,reason:released?'Released':expired?'Expired contract':'Uncontracted'};
   }
-  function allPool(year=state.year){return data.directory.map(p=>poolRecord(p,year));}
+  function allPool(year=state.year){return seasonInfo(year)?.lockedInventory??(seasonInfo(year)?.archive?.directory??data.directory).map(p=>poolRecord(p,year));}
   function formatStatus(s){return s.ready?badge('Ready','ready'):badge(`${fmt(-s.discretionary)} short`,'shortfall');}
   function capBar(s){
     const cap=seasonCap(),sal=Math.min(100,s.salary/cap*100),dead=Math.min(100-sal,s.dead/cap*100);
@@ -73,31 +73,32 @@
     const pool=allPool().filter(p=>p.availability==='available').length;
     const dead=all.reduce((a,s)=>a+s.dead,0);
     const title=`${state.year} league overview`;
-    const season=seasonInfo(),lockLabel=connected?calendarDate(season?.cutoffAt,true):'Aug 22, 2027 · 11:59 PM ET';
-    const calendar=connected?[calendarDate(season?.cutoffAt?new Date(new Date(season.cutoffAt).getTime()-1):null),calendarDate(season?.auctionAt),calendarDate(season?.assignmentCutoffAt?new Date(new Date(season.assignmentCutoffAt).getTime()-1):null)]:['Aug 22','Aug 29','Sep 5'];
-    return heading(title,`${data.teams.length} teams · ${fmt(seasonCap())} salary cap · ${state.year===data.openYear?'Offseason planning':'Future projection'}`,state.year===data.openYear?`<div class="deadline"><small>Offseason roster lock</small><strong>${esc(lockLabel)}</strong></div>`:'')+
+    const season=seasonInfo(),lockLabel=connected?calendarDate(season?.cutoffAt,true):'Aug 15, 2027 · 11:59 PM ET';
+    const calendar=connected?[calendarDate(season?.cutoffAt?new Date(new Date(season.cutoffAt).getTime()-1):null),calendarDate(season?.auctionAt),calendarDate(season?.assignmentCutoffAt?new Date(new Date(season.assignmentCutoffAt).getTime()-1):null)]:['Aug 15','Aug 29','Sep 5'];
+    return heading(title,`${data.teams.length} teams · ${fmt(seasonCap())} salary cap · ${state.year===data.openYear?(season?.phase==='draft_locked'?'Roster locked':season?.phase==='active'?'Active season':'Offseason planning'):'Future projection'}`,state.year===data.openYear?`<div class="deadline"><small>Offseason roster lock</small><strong>${esc(lockLabel)}</strong></div>`:'')+
       `<div class="metric-grid">${metric('Auction readiness',`${ready} / ${all.length}`,`${all.length-ready} teams need to address a shortfall`,ready===all.length?'emphasis':'')}${metric('Average cap space',fmt(avg),`Across all ${all.length} franchises`,'emphasis')}${metric('Auction inventory',`${pool}`,'Projected available players')}${metric('League dead cap',fmt(dead),`Projected ${state.year} charges`)}</div>
       <section class="card"><div class="section-heading"><div><h2>League cap table</h2><p>Retained contracts and projected auction budgets</p></div><div class="bar-explainer"><span><i class="swatch"></i>Salary</span><span><i class="swatch dead"></i>Dead cap</span></div></div>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable league cap table"><table aria-label="League cap table"><thead><tr><th>${sortButton('team','Team')}</th><th class="number">${sortButton('count','Retained')}</th><th>${sortButton('total','Cap used')}</th><th class="number">${sortButton('space','Cap space')}</th><th class="number">${sortButton('slots','Open spots')}</th><th>Draft ready</th></tr></thead><tbody>
       ${sortedTeams().map(({t,s})=>`<tr class="${t.id===myTeamId()?'my-team-row':''}"><td>${teamLink(t)}</td><td class="number">${s.count}</td><td class="used-cell">${capBar(s)}</td><td class="number ${s.space<0?'bad':'good'}">${fmt(s.space)}</td><td class="number">${s.slots}</td><td>${formatStatus(s)}</td></tr>`).join('')}
       </tbody></table></div><div class="legend-row"><span>Draft readiness requires at least $1 per open auction spot.</span><a class="table-link" href="#pool">View auction pool →</a></div></section>
       <div class="two-columns"><section class="card"><div class="section-heading"><div><h2>Recent league activity</h2></div><a href="#activity" class="table-link">All activity →</a></div><div class="summary-content"><ul class="mini-list timeline">${data.activity.slice(0,3).map(a=>`<li><div><div class="event-title">${esc(team(a.teamId).name)} · ${esc(a.player)}</div><div class="event-time">${esc(a.date)} · ${esc(a.detail)}</div></div><span class="badge">${esc(a.action)}</span></li>`).join('')}</ul></div></section>
-      <section class="card"><div class="section-heading"><h2>Offseason calendar</h2>${connected?'<span class="badge">Illustrative</span>':''}</div><div class="summary-content"><ul class="mini-list"><li><strong>Roster lock</strong><span class="detail">${esc(calendar[0])}</span></li><li><strong>Auction</strong><span class="detail">${esc(calendar[1])}</span></li><li><strong>Term assignments due</strong><span class="detail">${esc(calendar[2])}</span></li></ul></div></section></div>`;
+      <section class="card"><div class="section-heading"><h2>Offseason calendar</h2></div><div class="summary-content"><ul class="mini-list"><li><strong>Roster lock</strong><span class="detail">${esc(calendar[0])}</span></li><li><strong>Auction</strong><span class="detail">${esc(calendar[1])}</span></li><li><strong>Term assignments due</strong><span class="detail">${esc(calendar[2])}</span></li></ul></div></section></div>`;
   }
   function teamPage(id,my=false){
-    const t=team(id),s=stats(id),rows=data.contracts.filter(c=>isSalary(c,state.year,id)).sort((a,b)=>b.salaryCents-a.salaryCents);
+    const t=team(id),s=stats(id),rows=(seasonInfo()?.archive?.contracts??data.contracts).filter(c=>isSalary(c,state.year,id)).sort((a,b)=>b.salaryCents-a.salaryCents);
     const isManager=my&&state.year===data.openYear&&id===myTeamId();
-    const deadRows=data.charges.filter(c=>c.teamId===id&&c.year===state.year);
-    const options=data.contracts.filter(c=>c.teamId===id&&canExercise(c,state.year));
+    const archive=seasonInfo()?.archive;
+    const deadRows=archive?archive.obligations.filter(o=>o.teamId===id&&o.kind==='dead_cap').map(o=>({...o,player:player(o.playerId)?.name??'Prior release',reason:'Dead cap'})):data.charges.filter(c=>c.teamId===id&&c.year===state.year);
+    const options=(archive?.contracts??data.contracts).filter(c=>c.teamId===id&&canExercise(c,state.year));
     const futureRights=connected&&state.year===data.openYear?tradeCandidates(id).filter(c=>!isSalary(c,state.year,id)):[];
-    const yearCols=[state.year,state.year+1,state.year+2];
+    const yearCols=archive?[state.year]:[state.year,state.year+1,state.year+2];
     const teamSelect=my?'':`<label class="team-picker">Select team <select class="select" id="team-picker">${data.teams.map(item=>`<option value="${item.id}" ${item.id===id?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>`;
     return `<div class="page-heading"><div class="heading-with-avatar">${avatar(t)}<div><h1>${esc(t.name)}</h1><p>${state.year} ${my?(connected?'· Manager view':'· Demo manager view'):'· Contract roster'}</p></div></div>${teamSelect}</div>`+
       (my?connected?`<div class="notice"><span><strong>Fictional development league.</strong> ${isManager?'Cuts are saved to the development database; no real Sleeper roster is changed.':'Select the working season to manage contracts.'}</span></div><div class="account-actions"><button class="button secondary" data-auth="signout">Sign out</button></div>`:`<div class="notice"><span><strong>Demo manager view.</strong> ${isManager?'Try a cut to preview the effect on next-season cap obligations. Changes reset when the page reloads.':'Select 2027 to simulate a contract decision.'}</span></div>`:'')+
       `<div class="metric-grid">${metric('Available cap',fmt(s.space),`${fmt(s.minimum)} required for open spots`,s.space<0?'negative':'emphasis')}${metric('Retained salary',fmt(s.salary),`${s.count} contracted players`)}${metric('Dead cap',fmt(s.dead),'Prior contract releases')}${metric('Open auction spots',String(s.slots),s.ready?'Auction ready':`${fmt(-s.discretionary)} below required minimum`,s.ready?'':'negative')}</div>
       <section class="card"><div class="section-heading"><div><h2>Contract roster</h2><p>${s.count} retained players · ${s.slots} open auction spots</p></div>${formatStatus(s)}</div>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable team contract roster"><table aria-label="Team contract roster"><thead><tr><th>Player</th><th class="number">Annual salary</th><th>Through</th>${yearCols.map((y,i)=>`<th class="number ${i===0?'column-year':''}">${y}</th>`).join('')}<th>Option</th>${isManager?'<th>Action</th>':''}</tr></thead><tbody>
-      ${rows.length?rows.map(c=>{const p=player(c.playerId);return `<tr><td><span class="player-name">${esc(p.name)}</span><span class="position-tag">${esc(p.position)}</span></td><td class="number">${fmt(c.salaryCents)}</td><td>${c.endYear}</td>${yearCols.map((y,i)=>`<td class="number ${i===0?'row-year':''}">${isSalary(c,y,id)?fmt(connected?salaryObligation(c,y).cents:c.salaryCents):'<span class="quiet">—</span>'}</td>`).join('')}<td class="tag-option">${c.optionYear?`${c.optionYear} option`:'—'}</td>${isManager?`<td>${connected&&c.teamId!==id?'<span class="quiet">Rights transferred</span>':`<button type="button" class="button ghost small" data-cut="${c.id}" ${connected&&c.releaseYear?'disabled':''}>Cut</button>`}</td>`:''}</tr>`}).join(''):`<tr><td colspan="${isManager?8:7}" class="empty">No guaranteed contracts for ${state.year}.</td></tr>`}
+      ${rows.length?rows.map(c=>{const p=player(c.playerId);return `<tr><td><span class="player-name">${esc(p.name)}</span><span class="position-tag">${esc(p.position)}</span></td><td class="number">${fmt(c.salaryCents)}</td><td>${c.endYear}</td>${yearCols.map((y,i)=>`<td class="number ${i===0?'row-year':''}">${isSalary(c,y,id)?fmt(connected?salaryObligation(c,y).cents:c.salaryCents):'<span class="quiet">—</span>'}</td>`).join('')}<td class="tag-option">${c.optionYear?`${c.optionYear} option`:'—'}</td>${isManager?`<td>${connected&&c.teamId!==id?'<span class="quiet">Rights transferred</span>':`<button type="button" class="button ghost small" data-cut="${c.id}" ${connected&&c.releaseYear?'disabled':''}>Cut</button>`}</td>`:''}</tr>`}).join(''):`<tr><td colspan="${yearCols.length+4+(isManager?1:0)}" class="empty">No guaranteed contracts for ${state.year}.</td></tr>`}
       </tbody></table></div><div class="legend-row"><span>Salary rows represent contractual obligations, not live Sleeper rosters.</span></div></section>`+
       (futureRights.length?`<section class="card"><div class="section-heading"><div><h2>Future contract rights</h2><p>These rights belong to this franchise but are not part of its retained salary roster in ${state.year}.</p></div></div><div class="summary-content"><ul class="mini-list">${futureRights.map(c=>`<li><div><strong>${esc(player(c.playerId).name)}</strong><div class="quiet">${fmt(c.salaryCents)} · through ${c.endYear}${c.optionYear?` · ${c.optionYear} option`:''}</div></div>${isManager?`<button type="button" class="button ghost small" data-cut="${esc(c.id)}">Cut</button>`:''}</li>`).join('')}</ul></div></section>`:'')+
       (options.length?`<section class="card"><div class="section-heading"><h2>Conditional rookie options</h2></div><div class="summary-content"><ul class="mini-list">${options.map(c=>`<li><span><strong>${esc(player(c.playerId).name)}</strong> <span class="position-tag">${esc(player(c.playerId).position)}</span></span><span class="detail">${fmt(c.salaryCents)} if exercised</span></li>`).join('')}</ul></div></section>`:'')+
@@ -105,7 +106,7 @@
   }
   function poolPage(){
     const pool=allPool(), count=type=>pool.filter(p=>p.availability===type).length;
-    return heading(`${state.year} auction pool`,'Contractual availability based on projected commitments. No live Sleeper data.')+
+    return heading(`${state.year} auction pool`,seasonInfo()?.lockedInventory?'Inventory frozen at the roster deadline. No live Sleeper data.':'Contractual availability based on projected commitments. No live Sleeper data.')+
       `<div class="metric-grid">${metric('Available',String(count('available')),connected?'Available in development ledger':'Confirmed eligible in demo','emphasis')}${metric('Conditional',String(count('conditional')),'Pending rookie options')}${metric('Retained',String(count('retained')),'Continuing contracts')}${metric('League cap space',fmt(data.teams.reduce((a,t)=>a+stats(t.id).space,0)),'Projected total')}</div>
       <section class="card"><div class="section-heading"><div><h2>Player inventory</h2><p>Search, filter, and view contract availability.</p></div></div><div class="search-toolbar"><input id="pool-search" class="search" type="search" placeholder="Search players…" aria-label="Search players" value="${esc(state.query)}"><div class="filters"><select id="position-filter" class="select" aria-label="Filter position">${[['all','All positions'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']].map(([v,l])=>`<option value="${v}" ${state.position===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="tabs" role="group" aria-label="Availability">${[['available','Available'],['conditional','Conditional'],['retained','Retained'],['all','All']].map(([v,l])=>`<button type="button" class="tab ${state.poolStatus===v?'active':''}" data-pool-status="${v}">${l}</button>`).join('')}</div></div><div id="pool-results"></div></section>`;
   }
@@ -135,7 +136,7 @@
   }
   function tradeCandidates(teamId){
     const current=seasonInfo(data.openYear);
-    const open=data.openYear+(current?.phase==='offseason_open'&&new Date(data.snapshotAt)>=new Date(current.cutoffAt)?1:current?.phase==='draft_locked'||current?.phase==='active'?1:0);
+    const open=data.openYear+(current?.phase==='offseason_open'&&current.cutoffAt&&new Date(data.snapshotAt)>=new Date(current.cutoffAt)?1:current?.phase==='draft_locked'||current?.phase==='active'?1:0);
     return data.contracts.filter(c=>c.teamId===teamId&&!c.releaseYear&&(
       data.obligations.some(o=>o.contractId===c.id&&o.kind==='salary'&&!o.committed&&o.year>=open)||
       (c.optionYear&&c.optionYear>=open))).sort((a,b)=>player(a.playerId).name.localeCompare(player(b.playerId).name));
@@ -144,11 +145,46 @@
     const candidates=tradeCandidates(id);
     return `<fieldset class="trade-side"><legend>Team ${key.toUpperCase()}</legend><label class="admin-label">Franchise<select class="select" name="team-${key}" data-trade-team="${key}">${data.teams.map(t=>`<option value="${t.id}" ${t.id===id?'selected':''} ${t.id===other?'disabled':''}>${esc(t.name)}</option>`).join('')}</select></label><div class="trade-list">${candidates.length?candidates.map(c=>`<label class="trade-player"><input type="checkbox" name="send-${key}" value="${esc(c.id)}"><span><strong>${esc(player(c.playerId).name)}</strong><small>${fmt(c.salaryCents)} · through ${c.endYear}${c.optionYear?` · ${c.optionYear} option`:''}</small></span></label>`).join(''):'<p class="quiet">No future contract rights.</p>'}</div></fieldset>`;
   }
+  const dateInput = value => value?new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value)):'';
+  function historyPage(){
+    const s=seasonInfo(),rows=sortedTeams();
+    return heading(state.year+' league overview','Closed season. Read-only contract ledger archive; not final Sleeper standings.')+
+      `<section class="card"><div class="section-heading"><h2>Final cap ledger</h2><span class="badge">Archived</span></div><div class="table-wrap" tabindex="0" role="region" aria-label="Historical cap table"><table><thead><tr><th>Franchise</th><th class="number">Paid salary</th><th class="number">Dead cap</th><th class="number">Cap remaining</th></tr></thead><tbody>${rows.map(({t,s})=>`<tr><td>${teamLink(t)}</td><td class="number">${fmt(s.salary)}</td><td class="number">${fmt(s.dead)}</td><td class="number">${fmt(s.space)}</td></tr>`).join('')}</tbody></table></div><div class="legend-row">Archived ${esc(calendarDate(s.closedAt))} · Select a team to view its historical obligations.</div></section>`;
+  }
+  function seasonControls(){
+    const s=seasonInfo(data.openYear);if(!s)return '';
+    const phase=s.phase,shortfalls=data.teams.map(t=>({t,s:stats(t.id,data.openYear)})).filter(x=>!x.s.ready);
+    const locked=phase==='draft_locked';
+    return `<section class="card"><div class="section-heading"><div><h2>Season controls · ${s.year}</h2><p>${esc(phase==='offseason_open'?'Offseason open':locked?'Roster locked':phase==='active'?'Active season':phase)}</p></div></div><div class="summary-content">
+      <ul class="mini-list"><li><strong>Auction date</strong><span class="detail">${esc(calendarDate(s.auctionAt))}</span></li><li><strong>Roster lock (14 days before)</strong><span class="detail">${esc(calendarDate(s.cutoffAt,true))}</span></li><li><strong>Term assignments due</strong><span class="detail">${esc(calendarDate(s.assignmentCutoffAt,true))}</span></li></ul>
+      ${phase==='offseason_open'?`<form id="schedule-form" class="admin-form"><label class="admin-label">Auction date (Eastern)<input class="select" type="date" name="auction-date" min="${s.year}-01-01" max="${s.year}-12-31" value="${esc(dateInput(s.auctionAt))}" required></label><button class="button secondary" type="submit" ${authBusy?'disabled':''}>Preview calendar</button></form>`:''}
+      ${locked?`<div class="notice"><span><strong>Roster, budget and auction inventory are frozen.</strong> Late cuts only affect future seasons. Trade entry resumes after auction completion.</span></div>${s.lockPending?`<form id="lock-form"><button type="submit" class="button" ${authBusy?'disabled':''}>Record due roster lock</button></form>`:'<p class="quiet">Roster lock recorded.</p>'}`:''}
+      ${shortfalls.length?`<div class="notice warning"><span><strong>${shortfalls.length} franchise(s) below minimum budget.</strong> The deadline applies to everyone; resolve these shortfalls before auction finalization.</span></div><ul class="mini-list">${shortfalls.map(({t,s})=>`<li><strong>${esc(t.name)}</strong><span class="bad">${fmt(s.minimum-s.space)} short</span></li>`).join('')}</ul>`:''}
+      ${phase==='active'?`<form id="close-season-form" class="admin-form"><label class="trade-player"><input type="checkbox" name="confirmed-end" required><span>The league season is over and final records are complete.</span></label><button class="button secondary" type="submit" ${authBusy?'disabled':''}>Preview season closeout</button></form>`:'<p class="quiet">Season closeout becomes available after the auction is finalized and the season is active.</p>'}
+      </div></section>`;
+  }
+  async function seasonForm(event){
+    const form=event.target,action=({'schedule-form':'schedule','lock-form':'lock','close-season-form':'season_close'})[form.id];
+    if(!action)return;
+    event.preventDefault();if(authBusy||cutBusy||!account?.isCommissioner||route()!=='commissioner')return;
+    const fields=new FormData(form),input=action==='schedule'?{auction_date:String(fields.get('auction-date'))}:action==='season_close'?{confirmed_end:!!fields.get('confirmed-end')}:{};
+    authBusy=true;const submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;
+    try{
+      const p=await auth.rpc('spike_preview_season',{p_action:action,p_input:input});
+      if(!account?.isCommissioner||route()!=='commissioner')return;
+      state.preview={season:true,action,input,server:p,requestId:crypto.randomUUID()};
+      $('#dialog-title').textContent=action==='schedule'?'Confirm auction calendar?':action==='lock'?'Record roster lock?':'Close season '+p.year+'?';
+      $('#confirm-cut').textContent=action==='schedule'?'Save calendar':action==='lock'?'Record lock':'Close and roll over';
+      $('#cut-preview').innerHTML=action==='schedule'?`<p>Dates are Eastern time. The hard deadline is 14 calendar days before the auction.</p><ul class="mini-list"><li><strong>Auction</strong><span>${esc(calendarDate(p.after.auction_at))}</span></li><li><strong>Roster lock</strong><span>${esc(calendarDate(p.after.cutoff_at,true))}</span></li><li><strong>Terms due</strong><span>${esc(calendarDate(p.after.assignment_cutoff_at,true))}</span></li></ul>`:action==='lock'?`<p>All franchises lock at ${esc(calendarDate(p.cutoff_at,true))}, even if short of their required auction reserve.</p>${p.shortfalls.length?`<div class="notice warning"><strong>Commissioner resolution required</strong></div><ul class="mini-list">${p.shortfalls.map(x=>`<li><strong>${esc(team(x.team_id)?.name)}</strong><span class="bad">${fmt(x.shortfall_cents)} short</span></li>`).join('')}</ul>`:'<p>All franchises meet the minimum budget.</p>'}<p>Committed charges and the auction inventory cannot be changed by late cuts.</p>`:`<p>Archive the ${p.year} contract ledger and open the ${p.next_year} offseason. The previous year becomes read-only; future obligations carry forward.</p><p>Next cap: ${fmt(p.next_cap_cents)} · ${p.next_required_slots} required roster spots. ${p.next_auction_at?'Calendar already configured.':'Set the auction date when known.'}</p>`;
+      dialog.returnValue='';dialog.showModal();
+    }catch(error){toast(error.message||'Could not preview season action.');}
+    finally{authBusy=false;if(submit)submit.disabled=false;}
+  }
   function commissionerForms(){
     if(data.teams.length<2)return '';
     if(!team(state.tradeA))state.tradeA=data.teams[0].id;
     if(!team(state.tradeB)||state.tradeB===state.tradeA)state.tradeB=data.teams.find(t=>t.id!==state.tradeA).id;
-    return `<section class="card"><div class="section-heading"><div><h2>Record trade</h2><p>Record an agreed trade of future contract rights. No Sleeper changes.</p></div></div><div class="summary-content"><form id="trade-form"><p class="quiet">Choose both franchises, then select the contracts each sends to the other. One-way transfers are allowed.</p><div class="trade-grid">${tradeSide('a',state.tradeA,state.tradeB)}${tradeSide('b',state.tradeB,state.tradeA)}</div><button type="submit" class="button" ${authBusy?'disabled':''}>Preview trade</button></form></div></section>
+    return (seasonInfo(data.openYear)?.phase==='draft_locked'?`<div class="notice"><strong>Trade entry is frozen until the auction is complete.</strong></div>`:`<section class="card"><div class="section-heading"><div><h2>Record trade</h2><p>Record an agreed trade of future contract rights. No Sleeper changes.</p></div></div><div class="summary-content"><form id="trade-form"><p class="quiet">Choose both franchises, then select the contracts each sends to the other. One-way transfers are allowed.</p><div class="trade-grid">${tradeSide('a',state.tradeA,state.tradeB)}${tradeSide('b',state.tradeB,state.tradeA)}</div><button type="submit" class="button" ${authBusy?'disabled':''}>Preview trade</button></form></div></section>`)+`
       <section class="card"><div class="section-heading"><div><h2>Correct a recorded action</h2><p>Reverse a cut or trade without deleting its history. Committed charges and later changes are protected.</p></div></div><div class="summary-content">${adminEvents.length?`<form id="correction-form" class="admin-form"><label class="admin-label">Action to reverse<select class="select" name="event" required><option value="">Choose recorded action</option>${adminEvents.map(e=>`<option value="${esc(e.id)}">${esc(e.action==='cut'?'Cut':'Trade')} · ${esc(e.players||'Contract')} · ${esc(calendarDate(e.date))}</option>`).join('')}</select></label><label class="admin-label">Reason (private audit log)<textarea name="reason" required maxlength="500" rows="3" placeholder="Explain what was recorded incorrectly"></textarea></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Preview correction</button></form>`:'<p>No recorded cuts or trades are available to reverse.</p>'}</div></section>`;
   }
   async function adminForm(event){
@@ -179,8 +215,8 @@
   function commissionClaims(){
     if(authStatus!=='signed-in'||!account?.isCommissioner)return heading('Commissioner','Commissioner access requires a verified account and an explicit role assignment.')+
       '<section class="card account-card"><div class="summary-content"><p>Sign in to manage franchise access. No account can promote itself.</p><a class="button" href="#my-team">Go to sign in</a></div></section>';
-    return heading('Commissioner','Manage franchise claims, trades and corrections in the fictional development league.',`<button class="button secondary" data-auth="signout">Sign out</button>`)+
-      `<section class="card account-card"><div class="section-heading"><h2>Pending claims</h2><button class="button secondary" data-auth="refresh">Refresh</button></div><div class="summary-content">${claims.length?claims.map(c=>`<div class="claim-row"><div><strong>${esc(team(c.teamId)?.name||'Franchise')}</strong><small>${esc(c.email||'Verified account')}</small></div><div class="account-actions"><button class="button" data-review="approve" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Approve</button><button class="button secondary" data-review="reject" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Decline</button></div></div>`).join(''):'<p>No pending claims.</p>'}${authError?`<p class="bad" role="alert">${esc(authError)}</p>`:''}</div></section>`+commissionerForms();
+    return heading('Commissioner','Manage season dates, franchise claims, trades and corrections in the fictional development league.',`<button class="button secondary" data-auth="signout">Sign out</button>`)+
+      `<section class="card account-card"><div class="section-heading"><h2>Pending claims</h2><button class="button secondary" data-auth="refresh">Refresh</button></div><div class="summary-content">${claims.length?claims.map(c=>`<div class="claim-row"><div><strong>${esc(team(c.teamId)?.name||'Franchise')}</strong><small>${esc(c.email||'Verified account')}</small></div><div class="account-actions"><button class="button" data-review="approve" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Approve</button><button class="button secondary" data-review="reject" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Decline</button></div></div>`).join(''):'<p>No pending claims.</p>'}${authError?`<p class="bad" role="alert">${esc(authError)}</p>`:''}</div></section>`+seasonControls()+commissionerForms();
   }
   function commissionerPage(){
     if(connected)return commissionClaims();
@@ -200,8 +236,8 @@
     }
     const page=route();document.querySelectorAll('#nav a').forEach(a=>{const active=a.dataset.route===page;a.classList.toggle('active',active);active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});
     const phase=seasonInfo()?.phase;
-    $('#phase-label').textContent=state.year+' '+(phase==='draft_locked'?'roster locked':phase==='active'?'active':state.year===data.openYear?'offseason':'projection');
-    view.innerHTML=page==='overview'?overview():page==='teams'?teamPage(state.team):page==='my-team'?(connected?accountPage():teamPage(data.demoTeamId,true)):page==='pool'?poolPage():page==='activity'?activityPage():commissionerPage();
+    $('#phase-label').textContent=state.year+' '+(phase==='draft_locked'?'roster locked':phase==='active'?'active':phase==='closed'?'closed':state.year===data.openYear?'offseason':'projection');
+    view.innerHTML=page==='overview'?(phase==='closed'?historyPage():overview()):page==='teams'?teamPage(state.team):page==='my-team'?(connected?accountPage():teamPage(data.demoTeamId,true)):page==='pool'?poolPage():page==='activity'?activityPage():commissionerPage();
     if(page==='pool')renderPoolList();
   }
   async function loadDatabase(){
@@ -210,7 +246,7 @@
     try {
       const snapshot=await window.leagueBackend.load();
       if(seq!==loadSequence)return;
-      const summaries=new Map(snapshot.summaries.map(s=>[`${s.teamId}:${s.year}`,s]));
+      const summaries=new Map([...snapshot.summaries,...snapshot.seasons.flatMap(s=>s.archive?.summaries??[])].map(s=>[`${s.teamId}:${s.year}`,s]));
       if(!snapshot.seasons.length||!snapshot.seasons.every(s=>snapshot.teams.every(t=>summaries.has(`${t.id}:${s.year}`))))throw Error('Incomplete team-season totals.');
       data=snapshot;summaryIndex=summaries;playerIndex=new Map(data.directory.map(p=>[p.id,p]));
       obligationIndex=new Map(data.obligations.map(o=>[`${o.contractId}:${o.year}`,o]));
@@ -336,7 +372,7 @@
     if(button.hasAttribute('data-reset')){reset();return;}
     if(button.hasAttribute('data-export'))exportCsv();
   });
-  view.addEventListener('submit',event=>{accountForm(event);adminForm(event);});
+  view.addEventListener('submit',event=>{accountForm(event);adminForm(event);seasonForm(event);});
   view.addEventListener('input',e=>{if(e.target.id==='pool-search'){state.query=e.target.value;state.page=1;renderPoolList();}});
   view.addEventListener('change',e=>{
     if(e.target.dataset?.tradeTeam){state[e.target.dataset.tradeTeam==='a'?'tradeA':'tradeB']=Number(e.target.value);render();return;}
@@ -344,6 +380,18 @@
     if(e.target.id==='team-picker'){state.team=Number(e.target.value);location.hash=`teams/${state.team}`;}
   });
   dialog.addEventListener('close',async()=>{
+    if(connected&&state.preview?.season){
+      const {action,input,server,requestId}=state.preview;state.preview=null;
+      if(dialog.returnValue!=='confirm'||authBusy||!account?.isCommissioner)return;
+      authBusy=true;
+      try{
+        await auth.rpc('spike_confirm_season',{p_action:action,p_input:input,p_revision:server.revision,p_request:requestId});
+        if(action==='season_close')state.year=server.next_year;
+        await loadDatabase();await refreshAccount();
+        toast(action==='schedule'?'Auction calendar saved.':action==='lock'?'Roster lock recorded.':'Season archived; next offseason opened.');
+      }catch(error){await loadDatabase();await refreshAccount();toast('Season action could not be confirmed: '+error.message);}
+      finally{authBusy=false;render();}return;
+    }
     if(connected&&state.preview?.admin){
       const {action,input,server,requestId}=state.preview;state.preview=null;
       if(dialog.returnValue!=='confirm'||authBusy||!account?.isCommissioner)return;
