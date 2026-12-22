@@ -5,12 +5,12 @@ const files=['demo-data.js','backend.js','auth.js','app.js'].map(f=>fs.readFileS
 const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):{
   openYear:2027,revision:0,snapshotAt:'2026-12-21T18:00:00Z',seasonCapCents:20000,requiredSlots:19,
   seasons:[{year:2027,phase:'offseason_open',capCents:20000,requiredSlots:19,cutoffAt:'2027-08-23T04:00:00Z'}],
-  teams:[{id:1,name:'Database Example',initials:'DE',color:'#4678a5'}],directory:[{id:'p',name:'Database Player',position:'QB'}],
+  teams:[{id:1,name:'Database Example',initials:'DE',color:'#4678a5'},{id:2,name:'Other Team',initials:'OT',color:'#4678a5'}],directory:[{id:'p',name:'Database Player',position:'QB'}],
   contracts:[{id:'c',playerId:'p',teamId:1,startYear:2026,endYear:2028,salaryCents:1700,releaseYear:2028,optionYear:null}],
   obligations:[{contractId:'c',playerId:'p',teamId:1,year:2027,kind:'salary',cents:1700,committed:true}],
-  summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true}],activity:[]
+  summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true},{teamId:2,year:2027,salary:0,dead:0,total:0,count:0,space:20000,slots:19,minimum:1900,discretionary:18100,ready:true}],activity:[]
 };
-function screen({mode='',hash='#overview',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[]}={}){
+function screen({mode='',hash='#overview',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,snapshot=testSnapshot}={}){
   const elements=new Map(),winEvents={},requests=[],rpcCalls=[],authCalls=[];
   const node=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',events:{},
     addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;}});return elements.get(id);};
@@ -18,15 +18,17 @@ function screen({mode='',hash='#overview',fetchError=false,session=null,account=
   const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){},supabase:{createClient(url,key,options){
     assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);
     return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',session);},async signInWithOAuth(args){authCalls.push(args);return {data:{},error:null};},async signInWithOtp(args){authCalls.push(args);return {data:{},error:null};},async signOut(){return {data:{},error:null};}},
-      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};
+      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin')return {data:{committed:true},error:null};
       return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
   }}};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
     AbortController,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},crypto:require('node:crypto').webcrypto,
-    fetch:async(url,options)=>{requests.push({url,options});return fetchError?{ok:false,status:503}:{ok:true,json:async()=>structuredClone(testSnapshot)};}});
+    FormData:class {constructor(form){this.fields=form.fields;}get(key){const v=this.fields[key];return Array.isArray(v)?v[0]??null:v??null;}getAll(key){return this.fields[key]??[];}},
+    fetch:async(url,options)=>{requests.push({url,options});return fetchError?{ok:false,status:503}:{ok:true,json:async()=>structuredClone(snapshot)};}});
   files.forEach(code=>vm.runInContext(code,context));
   return {node,window,requests,rpcCalls,authCalls,route(hash){location.hash=hash;winEvents.hashchange();},
     changeYear(y){node('#season').events.change({target:{value:String(y)}});},
+    submit(id,fields){node('#view').events.submit({target:{id,fields,querySelector:()=>({disabled:false})},preventDefault(){}});},
     click(dataset){node('#view').events.click({target:{closest:()=>({dataset,disabled:false,hasAttribute:()=>false})}});}};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
@@ -54,13 +56,33 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(pending.rpcCalls[0].name,'spike_account_state');pending.route('#commissioner');assert.doesNotMatch(pending.node('#view').innerHTML,/data-review=/);
   const manager=screen({session,hash:'#my-team',account:{teamId:1,isCommissioner:false,claim:{teamId:1,status:'approved'},availableTeams:[]}});await tick();
   assert.match(manager.node('#view').innerHTML,/Manager view/);assert.match(manager.node('#view').innerHTML,/data-cut=/);manager.route('#teams/1');assert.doesNotMatch(manager.node('#view').innerHTML,/data-cut=/);
-  const comm=screen({session,hash:'#commissioner',account:{teamId:null,isCommissioner:true,claim:null,availableTeams:[1]},claimList:[{userId:'test',teamId:1,email:'claimant@example.invalid'}]});await tick();
+  const afterTrade={openYear:2027,revision:3,snapshotAt:'2027-08-24T18:00:00Z',seasonCapCents:20000,requiredSlots:19,
+    seasons:[{year:2027,phase:'draft_locked',capCents:20000,requiredSlots:19},{year:2028,phase:'planned',capCents:20000,requiredSlots:19}],
+    teams:[{id:1,name:'Acquiring',initials:'AC',color:'#4678a5'},{id:2,name:'Previous owner',initials:'PO',color:'#4678a5'}],
+    directory:[{id:'moved',name:'Traded Player',position:'WR'}],contracts:[{id:'moved-contract',playerId:'moved',teamId:1,startYear:2026,endYear:2028,salaryCents:1700,releaseYear:null,optionYear:null}],
+    obligations:[{contractId:'moved-contract',playerId:'moved',teamId:2,year:2027,kind:'salary',cents:1700,committed:true},{contractId:'moved-contract',playerId:'moved',teamId:1,year:2028,kind:'salary',cents:1700,committed:false}],
+    summaries:[...[1,2].flatMap(teamId=>[2027,2028].map(year=>({teamId,year,salary:0,dead:0,total:0,count:0,space:20000,slots:19,minimum:1900,discretionary:18100,ready:true})))],activity:[]};
+  const acquirer=screen({snapshot:afterTrade,session,hash:'#my-team',account:{teamId:1,isCommissioner:false,claim:{teamId:1,status:'approved'},availableTeams:[]}});await tick();
+  assert.match(acquirer.node('#view').innerHTML,/Future contract rights/);assert.match(acquirer.node('#view').innerHTML,/data-cut="moved-contract"/);
+  const priorOwner=screen({snapshot:afterTrade,session,hash:'#my-team',account:{teamId:2,isCommissioner:false,claim:{teamId:2,status:'approved'},availableTeams:[]}});await tick();
+  assert.match(priorOwner.node('#view').innerHTML,/Rights transferred/);assert.doesNotMatch(priorOwner.node('#view').innerHTML,/data-cut="moved-contract"/);
+  const comm=screen({session,hash:'#commissioner',account:{teamId:null,isCommissioner:true,claim:null,availableTeams:[1]},claimList:[{userId:'test',teamId:1,email:'claimant@example.invalid'}],adminEventList:[{id:'event',action:'cut',players:'Example',date:'2026-12-21T18:00:00Z'}],adminPlan:{effective_year:2027,revision:0,first_open:2027,contracts:[],budgets:[]}});await tick();
   assert.match(comm.node('#view').innerHTML,/data-review="approve"/);assert.match(comm.node('#view').innerHTML,/claimant@example.invalid/);assert.equal(comm.rpcCalls[1].name,'spike_list_franchise_claims');
+  assert.match(comm.node('#view').innerHTML,/Record trade/);assert.match(comm.node('#view').innerHTML,/Correct a recorded action/);
+  comm.submit('trade-form',{'team-a':'1','team-b':'2','send-a':['c'],'send-b':[]});await tick();
+  const trade=comm.rpcCalls.find(r=>r.name==='spike_preview_admin');assert.equal(trade.params.p_action,'trade');assert.equal(trade.params.p_input.moves[0].to_team_id,2);assert.equal(comm.node('#cut-dialog').open,true);
+  comm.node('#cut-dialog').returnValue='confirm';comm.node('#cut-dialog').events.close();await tick();
+  assert.ok(comm.rpcCalls.some(r=>r.name==='spike_confirm_admin'&&r.params.p_first_open===2027));
+  comm.submit('correction-form',{event:'event',reason:'Incorrect cut'});await tick();
+  assert.ok(comm.rpcCalls.some(r=>r.name==='spike_preview_admin'&&r.params.p_action==='correction'&&r.params.p_input.reason==='Incorrect cut'));
+  comm.node('#cut-dialog').returnValue='cancel';comm.node('#cut-dialog').events.close();await tick();
+  assert.equal(comm.rpcCalls.filter(r=>r.name==='spike_confirm_admin').length,1,'cancel does not write');
+  manager.route('#commissioner');assert.doesNotMatch(manager.node('#view').innerHTML,/trade-form|correction-form/);
   if(testSnapshot.seasons.length>1){live.route('#overview');live.changeYear(testSnapshot.seasons[1].year);assert.ok(live.node('#view').innerHTML.includes(testSnapshot.seasons[1].year+' league overview'));}
   const failure=screen({fetchError:true});await tick();assert.match(failure.node('#view').innerHTML,/HTTP 503/);assert.doesNotMatch(failure.node('#view').innerHTML,/Fourth &amp; Long/);
   const demo=screen({mode:'demo',hash:'#my-team'});assert.equal(demo.requests.length,0);assert.match(demo.node('#view').innerHTML,/data-cut=/);
   demo.click({cut:demo.window.demoFixtures.contracts[0].id});assert.equal(demo.node('#cut-dialog').open,true);
   assert.match(demo.node('#cut-preview').innerHTML,/Available cap before cut/);assert.match(demo.node('#cut-preview').innerHTML,/Available cap after cut/);assert.doesNotMatch(demo.node('#cut-preview').innerHTML,/Discretionary/);
   demo.node('#cut-dialog').returnValue='confirm';demo.node('#cut-dialog').events.close();assert.match(demo.node('#toast').textContent,/Simulated cut recorded/);
-  console.log('PASS: database projection, guarded routes, season navigation, HTTP request shape, explicit failure, offline cut');
+  console.log('PASS: database projection, guarded routes, season navigation, authenticated trade/correction previews and confirmation, future rights, cancellation, HTTP request shape, explicit failure, offline cut');
 })().catch(error=>{console.error(error);process.exitCode=1;});
