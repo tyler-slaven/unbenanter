@@ -6,7 +6,7 @@ A contract and auction-budget manager for a 12-team dynasty fantasy football lea
 
 The approved interface prototype is in [`prototype/`](prototype/). Open `prototype/index.html` in a browser; no installation or build is required. All prototype records are fictional; offline demo changes are temporary simulations.
 
-The hosted development database has a tested [contract-cut proof of concept and public read endpoint](supabase/spikes/). The interface defaults to persistent fictional database records when served over HTTP(S); use `?mode=demo` for the original standalone simulation. No real league records or accounts have been imported. Discord OAuth and verified email links use a pinned Supabase SDK; franchise claims, commissioner approval and authenticated cuts are connected. Real OAuth and email delivery acceptance testing remain outstanding. No real data or Sleeper writes are permitted.
+The hosted development database has a tested [contract-cut proof of concept and public read endpoint](supabase/spikes/). The interface defaults to persistent fictional database records when served over HTTP(S); use `?mode=demo` for the original standalone simulation. No real league records or accounts have been imported. Discord OAuth and verified email links use a pinned Supabase SDK; franchise claims, commissioner approval and authenticated cuts are connected. Discord sign-in, franchise approval and real fictional cuts have passed hosted acceptance testing. Commissioner trade entry and audited reversal of erroneous cuts or trades are implemented and tested against the development ledger. Email delivery acceptance testing remains outstanding. No real data or Sleeper writes are permitted.
 
 ## Architecture
 
