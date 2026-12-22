@@ -96,8 +96,23 @@ do $$ declare p jsonb; r jsonb; input jsonb:='{"moves":[{"contract_id":"62000000
   perform set_config('admin.locked_event',r->>'event_id',true);
 end $$;
 reset role;
--- After cutoff, the commissioner may transfer future rights but not paid 2027 salary.
+-- After cutoff, all trades are frozen until the auction is finalized.
 update ledger_spike.season set cutoff_at=clock_timestamp()-interval '1 second' where year=2027;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000001',true);
+do $$ begin
+  begin perform public.spike_preview_admin('trade',current_setting('admin.moves')::jsonb); raise exception 'FAIL trade freeze'; exception when raise_exception then if sqlerrm<>'Trade entry is frozen until the auction is complete' then raise; end if; end;
+end $$;
+reset role;
+select 1 from ledger_spike.league_state where id for update;
+select ledger_spike.ensure_lock(clock_timestamp());
+set local role authenticated;
+do $$ begin
+  begin perform public.spike_preview_admin('trade',current_setting('admin.moves')::jsonb); raise exception 'FAIL locked trade freeze'; exception when raise_exception then if sqlerrm<>'Trade entry is frozen until the auction is complete' then raise; end if; end;
+end $$;
+reset role;
+-- Simulate auction finalization in this rollback-only test.
+update ledger_spike.season set phase='active' where year=2027;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','61000000-0000-4000-8000-000000000001',true);
 do $$ declare p jsonb; r jsonb; input jsonb:='{"moves":[{"contract_id":"62000000-0000-4000-8000-000000000001","to_team_id":1002},{"contract_id":"62000000-0000-4000-8000-000000000003","to_team_id":1002}]}'; begin
