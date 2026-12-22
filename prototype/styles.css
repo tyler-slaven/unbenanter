@@ -29,3 +29,18 @@ body{min-width:0}
   .navigation{grid-template-columns:repeat(3,minmax(0,1fr))}
   .topbar{top:107px}
 }
+/* Authentication and account controls */
+.account-card{max-width:620px}
+.account-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.account-form{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;margin:14px 0}
+.account-form label{display:flex;flex:1;min-width:160px;flex-direction:column;gap:5px;color:var(--muted);font-size:12px;font-weight:650}
+.account-form input,.account-form select{width:100%;min-height:44px;font-size:16px;font-weight:500;min-width:0}
+.account-card .summary-content p{overflow-wrap:anywhere}
+.account-card .account-actions .button{min-height:44px}
+.account-status{overflow-wrap:anywhere}
+.claim-row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.claim-row:last-child{border-bottom:0}
+.claim-row strong,.claim-row small{display:block;overflow-wrap:anywhere}
+.claim-row small{color:var(--muted);font-size:12px}
+.discord-button{background:#4054ba;border-color:#4054ba}
+@media(max-width:520px){.account-form{align-items:stretch}.account-form .button{width:100%}.account-actions .button{flex:1}.claim-row{align-items:flex-start}}

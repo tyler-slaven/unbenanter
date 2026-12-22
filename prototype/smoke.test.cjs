@@ -1,7 +1,7 @@
 // Dependency-free UI/transport smoke test; optional JSON from the real dev RPC.
 // This verifies rendering and the browser request shape, not actual HTTP/CORS.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files=['demo-data.js','backend.js','app.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
+const files=['demo-data.js','backend.js','auth.js','app.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
 const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):{
   openYear:2027,revision:0,snapshotAt:'2026-12-21T18:00:00Z',seasonCapCents:20000,requiredSlots:19,
   seasons:[{year:2027,phase:'offseason_open',capCents:20000,requiredSlots:19,cutoffAt:'2027-08-23T04:00:00Z'}],
@@ -10,21 +10,26 @@ const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'u
   obligations:[{contractId:'c',playerId:'p',teamId:1,year:2027,kind:'salary',cents:1700,committed:true}],
   summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true}],activity:[]
 };
-function screen({mode='',hash='#overview',fetchError=false}={}){
-  const elements=new Map(),winEvents={},requests=[];
+function screen({mode='',hash='#overview',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[]}={}){
+  const elements=new Map(),winEvents={},requests=[],rpcCalls=[],authCalls=[];
   const node=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',events:{},
     addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;}});return elements.get(id);};
   const location={protocol:'https:',search:mode?'?mode='+mode:'',hash};
-  const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){}};
+  const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){},supabase:{createClient(url,key,options){
+    assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);
+    return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',session);},async signInWithOAuth(args){authCalls.push(args);return {data:{},error:null};},async signInWithOtp(args){authCalls.push(args);return {data:{},error:null};},async signOut(){return {data:{},error:null};}},
+      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};
+      return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
+  }}};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
-    AbortController,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,
+    AbortController,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},crypto:require('node:crypto').webcrypto,
     fetch:async(url,options)=>{requests.push({url,options});return fetchError?{ok:false,status:503}:{ok:true,json:async()=>structuredClone(testSnapshot)};}});
   files.forEach(code=>vm.runInContext(code,context));
-  return {node,window,requests,route(hash){location.hash=hash;winEvents.hashchange();},
+  return {node,window,requests,rpcCalls,authCalls,route(hash){location.hash=hash;winEvents.hashchange();},
     changeYear(y){node('#season').events.change({target:{value:String(y)}});},
     click(dataset){node('#view').events.click({target:{closest:()=>({dataset,disabled:false,hasAttribute:()=>false})}});}};
 }
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
 (async()=>{
   const live=screen();await tick();
   assert.equal(live.requests.length,1);
@@ -38,8 +43,17 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.ok(live.node('#view').innerHTML.includes(money),'server budget rendered');
   live.route('#teams/'+testSnapshot.teams[0].id);assert.match(live.node('#view').innerHTML,/Contract roster/);assert.doesNotMatch(live.node('#view').innerHTML,/data-cut=/);
   live.route('#pool');assert.match(live.node('#pool-results').innerHTML,/Auction inventory/);
-  live.route('#my-team');assert.match(live.node('#view').innerHTML,/Sign in with Discord/);assert.doesNotMatch(live.node('#view').innerHTML,/data-cut=/);
+  live.route('#my-team');assert.match(live.node('#view').innerHTML,/Continue with Discord/);assert.doesNotMatch(live.node('#view').innerHTML,/data-cut=/);
+  live.click({auth:'discord'});await tick();assert.equal(live.authCalls[0].provider,'discord');assert.match(live.authCalls[0].options.redirectTo,/github\.io\/unbenanter\/prototype\/$/);
   live.route('#commissioner');assert.doesNotMatch(live.node('#view').innerHTML,/data-export|data-reset/);
+  const session={user:{id:'test',email:'test@example.invalid'}};
+  const pending=screen({session,hash:'#my-team',account:{teamId:null,isCommissioner:false,claim:{teamId:1,status:'pending'},availableTeams:[1]}});await tick();
+  assert.match(pending.node('#view').innerHTML,/Pending:/);assert.doesNotMatch(pending.node('#view').innerHTML,/data-cut=/);
+  assert.equal(pending.rpcCalls[0].name,'spike_account_state');pending.route('#commissioner');assert.doesNotMatch(pending.node('#view').innerHTML,/data-review=/);
+  const manager=screen({session,hash:'#my-team',account:{teamId:1,isCommissioner:false,claim:{teamId:1,status:'approved'},availableTeams:[]}});await tick();
+  assert.match(manager.node('#view').innerHTML,/Manager view/);assert.match(manager.node('#view').innerHTML,/data-cut=/);manager.route('#teams/1');assert.doesNotMatch(manager.node('#view').innerHTML,/data-cut=/);
+  const comm=screen({session,hash:'#commissioner',account:{teamId:null,isCommissioner:true,claim:null,availableTeams:[1]},claimList:[{userId:'test',teamId:1,email:'claimant@example.invalid'}]});await tick();
+  assert.match(comm.node('#view').innerHTML,/data-review="approve"/);assert.match(comm.node('#view').innerHTML,/claimant@example.invalid/);assert.equal(comm.rpcCalls[1].name,'spike_list_franchise_claims');
   if(testSnapshot.seasons.length>1){live.route('#overview');live.changeYear(testSnapshot.seasons[1].year);assert.ok(live.node('#view').innerHTML.includes(testSnapshot.seasons[1].year+' league overview'));}
   const failure=screen({fetchError:true});await tick();assert.match(failure.node('#view').innerHTML,/HTTP 503/);assert.doesNotMatch(failure.node('#view').innerHTML,/Fourth &amp; Long/);
   const demo=screen({mode:'demo',hash:'#my-team'});assert.equal(demo.requests.length,0);assert.match(demo.node('#view').innerHTML,/data-cut=/);
