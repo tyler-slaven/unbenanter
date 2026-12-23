@@ -63,7 +63,7 @@ do $$ declare i jsonb:=current_setting('auction.input')::jsonb; p jsonb; r jsonb
  r:=public.spike_confirm_auction(i,(p->>'revision')::bigint,req);
  if r->>'committed'<>'true' or public.spike_confirm_auction(i,(p->>'revision')::bigint,req) is distinct from r then raise exception 'FAIL replay'; end if;
  begin perform public.spike_confirm_auction(i,(p->>'revision')::bigint,gen_random_uuid()); raise exception 'FAIL second import'; exception when serialization_failure then null; end;
- begin perform public.spike_preview_season('season_close','{"confirmed_end":true}'); raise exception 'FAIL close pending'; exception when raise_exception then if sqlerrm<>'Resolve pending auction contract terms before closeout' then raise; end if; end;
+ begin perform public.spike_preview_season('season_close','{"confirmed_end":true}'); raise exception 'FAIL close pending'; exception when raise_exception then if sqlerrm<>'Contract assignment window is still open' then raise; end if; end;
 end $$;
 reset role;
 do $$ declare expected integer:=(select count(*) from auction_fixture where not keeper); actual integer; begin
@@ -84,3 +84,4 @@ do $$ declare expected integer:=(select count(*) from auction_fixture where not 
 end $$;
 rollback;
 select 'PASS: import rehearsal, authorization, discrepancy validation, protected retained salary, atomic finalization, retry, active cap, pending term and close guard' result;
+

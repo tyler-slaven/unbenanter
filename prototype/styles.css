@@ -60,3 +60,13 @@ body{min-width:0}
 @media(max-width:640px){.trade-grid{grid-template-columns:1fr}.trade-list{max-height:224px}.admin-form .button,#trade-form>.button{width:100%}}
 
 .import-fallback{margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.import-fallback summary{cursor:pointer;font-weight:650}.import-fallback[open] summary{margin-bottom:12px}.import-issues{max-height:180px;overflow:auto;padding-left:22px;color:var(--muted)}.import-issues li{margin:5px 0}.admin-form .search{width:100%;min-width:0}.admin-form input[type=file]{max-width:100%;font:inherit}.admin-form h3{margin:8px 0 0}.admin-form .table-wrap{max-height:420px;overflow:auto}.admin-form .table-wrap small{display:block}.admin-form .table-wrap input[type=checkbox]{width:20px;height:20px}
+
+/* Auction term assignments */
+.term-status{display:block;margin-top:4px}
+.term-select{min-width:125px}
+.term-actions{display:grid;gap:14px}
+.term-projection{display:flex;flex-wrap:wrap;gap:12px}
+.term-projection>div{flex:1;min-width:135px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.term-projection strong{display:block;font-size:18px;margin-top:4px}
+.term-save{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:640px){.term-save .button{width:100%}.term-card .table-wrap{max-width:100%;overflow:auto}}
