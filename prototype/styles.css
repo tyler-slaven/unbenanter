@@ -70,3 +70,31 @@ body{min-width:0}
 .term-projection strong{display:block;font-size:18px;margin-top:4px}
 .term-save{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:640px){.term-save .button{width:100%}.term-card .table-wrap{max-width:100%;overflow:auto}}
+
+/* Manager-first offseason presentation. Keep tables compact, not cramped. */
+:root{--paper:#f3f5f2;--ink:#172821;--muted:#627168;--line:#e0e6df;--radius:14px;--shadow:0 3px 12px #1e322409}
+[hidden]{display:none!important}
+.brand-mark{border-radius:12px;background:#d7ed91;box-shadow:none;font-weight:900}
+.navigation a.active{background:#2b5140;box-shadow:inset 3px 0 #d7ed91}
+.page-heading h1{font-size:clamp(26px,3vw,36px);font-weight:800;letter-spacing:-1.3px}
+.page-heading p{font-size:14px;line-height:1.5}
+.metric-label{font-size:12px}.metric-value{font-weight:800}.metric{border-color:#e1e6df}
+.metric:first-child{border-top:3px solid #589267}
+.league-hero,.auction-hero{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:0 0 22px;padding:27px 30px;background:linear-gradient(115deg,#142f27,#275b42);border-radius:16px;color:#fff;box-shadow:0 8px 24px #183b2720}
+.league-hero h2{font-size:clamp(24px,3vw,34px);letter-spacing:-1.25px;line-height:1.12;margin:8px 0 8px;font-weight:780}
+.hero-kicker{font-size:10px;font-weight:750;letter-spacing:1.6px;color:#d5ed96}
+.league-hero p,.auction-hero p{margin:0;color:#d4e1d7;font-size:13px}
+.hero-link{display:flex;justify-content:center;align-items:center;gap:18px;background:#d8ed96;color:#142c23;font-weight:750;padding:13px 17px;border-radius:9px;white-space:nowrap;min-height:44px}
+.hero-link:hover{background:#e7f5bc}.hero-link span{font-size:18px}
+.auction-hero{align-items:stretch}.auction-hero>div{flex:1;min-width:0}.auction-hero-budget{border-left:1px solid #ffffff36;padding-left:30px}
+.auction-hero .auction-hero-label{color:#d7e9cb;font-size:12px;font-weight:650;letter-spacing:.12px}
+.auction-hero strong{display:block;font-size:clamp(32px,5vw,52px);font-weight:790;line-height:1.12;letter-spacing:-1.6px;margin:6px 0 7px;font-variant-numeric:tabular-nums;color:#ddf1a5}
+.featured-section{margin:0 0 22px}.featured-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}.featured-title h2{font-size:17px;letter-spacing:-.25px;margin:0}.featured-title>span{font-size:11px;color:var(--muted)}
+.featured-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.featured-player{min-width:0;display:flex;flex-direction:column;gap:13px;padding:13px;background:#fff;border:1px solid var(--line);border-radius:12px}.featured-player>div:last-child{display:flex;align-items:baseline;justify-content:space-between;gap:5px;padding-top:9px;border-top:1px solid var(--line)}.featured-player>div:last-child strong{font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}.featured-player>div:last-child small{color:var(--muted);font-size:11px}
+.player-identity{display:flex;align-items:center;gap:10px;min-width:0}.player-identity>span:last-child{min-width:0}.player-name{font-weight:730;font-size:14px;line-height:1.3}.player-meta{display:block;color:var(--muted);font-size:11px;margin-top:4px;font-weight:500;white-space:normal}.player-portrait{position:relative;width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;background:#edf2eb;border-radius:10px;color:#65786d;font-size:11px;font-weight:750;overflow:hidden}.player-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#edf2eb;z-index:1}.position-pill{font-size:10px;font-weight:750;color:#53665a}.pos-QB{color:#a54b52}.pos-RB{color:#167960}.pos-WR{color:#375f9d}.pos-TE{color:#a06b2f}
+.pool-card .search-toolbar{gap:10px}.pool-card .tabs{flex-basis:100%;justify-content:flex-start}.pool-card .tab{display:flex;gap:7px;align-items:center;justify-content:center;min-height:36px;font-size:12px}.tab small{color:var(--muted);font-variant-numeric:tabular-nums;font-size:10px}.pool-card .search{min-width:155px}.inventory-table td{padding-top:11px;padding-bottom:11px}.inventory-table td:first-child{min-width:205px}.inventory-table .player-meta{margin-top:4px}.table-wrap table{font-size:13px}.table-wrap thead{font-size:11px}
+.rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.rule-card{margin:0;padding:20px}.rule-card h2{font-size:18px;letter-spacing:-.3px;margin:0 0 10px}.rule-card p{margin:0;color:#4f6056;line-height:1.7;font-size:14px}
+.review-notice{font-size:12px;line-height:1.5}
+@media(max-width:1050px){.featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.featured-player .player-name{white-space:normal}}
+@media(max-width:760px){.navigation{grid-template-columns:repeat(4,minmax(0,1fr))}.navigation a.active{box-shadow:inset 0 -2px #d7ed91}.topbar{position:relative;top:auto;height:54px}.league-hero,.auction-hero{padding:18px 16px;gap:15px;border-radius:13px;margin-bottom:16px}.league-hero{flex-wrap:wrap}.hero-link{width:100%;justify-content:space-between}.auction-hero-budget{padding-left:15px}.featured-title{align-items:flex-start;flex-direction:column;gap:3px}.featured-grid{gap:8px}.featured-player{padding:10px}.featured-player .player-portrait{width:33px;height:33px;flex-basis:33px}.featured-player .player-name{font-size:12px}.featured-player .player-meta{font-size:10px}.pool-card .filters{width:100%;display:grid;grid-template-columns:1fr 1fr}.pool-card .filters select{max-width:100%;min-width:0;font-size:14px}.pool-card .tabs{flex-wrap:wrap;overflow:visible}.pool-card .tab{flex:1 1 42%;min-height:44px}.rules-grid{grid-template-columns:1fr}.inventory-table td:first-child{min-width:170px}.inventory-table th,.inventory-table td{padding-left:10px;padding-right:10px}}
+@media(max-width:390px){.auction-hero .auction-hero-label{font-size:11px}.auction-hero p{font-size:11px}.auction-hero strong{font-size:29px}.featured-player .player-identity{gap:6px}.featured-player .player-portrait{display:none}}
