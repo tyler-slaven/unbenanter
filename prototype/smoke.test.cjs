@@ -1,7 +1,7 @@
 // Dependency-free UI/transport smoke test; optional JSON from the real dev RPC.
 // This verifies rendering and the browser request shape, not actual HTTP/CORS.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files=['demo-data.js','backend.js','auth.js','app.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
+const files=['demo-data.js','backend.js','auth.js','auction-import.js','app.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
 const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):{
   openYear:2027,revision:0,snapshotAt:'2026-12-21T18:00:00Z',seasonCapCents:20000,requiredSlots:19,
   seasons:[{year:2027,phase:'offseason_open',capCents:20000,requiredSlots:19,cutoffAt:'2027-08-16T04:00:00Z'}],
@@ -10,7 +10,7 @@ const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'u
   obligations:[{contractId:'c',playerId:'p',teamId:1,year:2027,kind:'salary',cents:1700,committed:true}],
   summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true},{teamId:2,year:2027,salary:0,dead:0,total:0,count:0,space:20000,slots:19,minimum:1900,discretionary:18100,ready:true}],activity:[]
 };
-function screen({mode='',hash='#overview',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,snapshot=testSnapshot}={}){
+function screen({mode='',hash='#overview',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,auctionPlan=null,snapshot=testSnapshot}={}){
   const elements=new Map(),winEvents={},requests=[],rpcCalls=[],authCalls=[];
   const node=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',events:{},
     addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;}});return elements.get(id);};
@@ -18,7 +18,7 @@ function screen({mode='',hash='#overview',fetchError=false,session=null,account=
   const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){},supabase:{createClient(url,key,options){
     assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);
     return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',session);},async signInWithOAuth(args){authCalls.push(args);return {data:{},error:null};},async signInWithOtp(args){authCalls.push(args);return {data:{},error:null};},async signOut(){return {data:{},error:null};}},
-      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};
+      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_confirm_auction')return {data:{committed:true},error:null};
       return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
   }}};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
@@ -96,6 +96,21 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.match(rolled.node('#view').innerHTML,/2028 league overview/);
   rolled.changeYear(2027);assert.match(rolled.node('#view').innerHTML,/Final cap ledger/);
   rolled.route('#teams/2');assert.match(rolled.node('#view').innerHTML,/Traded Player/);assert.doesNotMatch(rolled.node('#view').innerHTML,/data-cut=/);
+  const auctionAdmin=screen({session,hash:'#commissioner',account:{isCommissioner:true},auctionPlan:{year:2027,revision:0,new_count:1,keeper_count:0,issues:['Other Team: missing awards'],teams:[{team_id:1,vacancies:18,awards:1,budget_cents:18300,spent_cents:100,remaining_cents:18200}],can_finalize:false,rehearsal:true,terms_pending:true,confirmed_complete:false}});await tick();
+  assert.match(auctionAdmin.node('#view').innerHTML,/Fetch Sleeper results/);
+  auctionAdmin.submit('manual-import-form',{'draft-ref':'fixture','manual-text':'pick_no\tplayer_id\troster_id\tbid\tkeeper\trookie\n1\tp\t1\t1\tno\tyes'});await tick();
+  assert.match(auctionAdmin.node('#view').innerHTML,/Review awards/);
+  auctionAdmin.submit('auction-review-form',{'roster-1':'1','rookie-0':'on'});await tick();
+  assert.equal(auctionAdmin.rpcCalls.find(r=>r.name==='spike_preview_auction').params.p_input.picks[0].amount_cents,100);
+  assert.match(auctionAdmin.node('#cut-preview').innerHTML,/blocking discrepancies/);
+  assert.equal(auctionAdmin.node('#confirm-cut').disabled,true);
+  auctionAdmin.node('#cut-dialog').returnValue='confirm';auctionAdmin.node('#cut-dialog').events.close();await tick();
+  assert.ok(!auctionAdmin.rpcCalls.some(r=>r.name==='spike_confirm_auction'),'blocked even if confirmation event is forged');
+  const auctionCommit=screen({session,hash:'#commissioner',account:{isCommissioner:true},auctionPlan:{year:2027,revision:0,new_count:1,keeper_count:0,issues:[],teams:[],can_finalize:true,rehearsal:false,terms_pending:true,confirmed_complete:true}});await tick();
+  auctionCommit.submit('manual-import-form',{'draft-ref':'fixture2','manual-text':'pick_no\tplayer_id\troster_id\tbid\tkeeper\trookie\n1\tp\t1\t1\tno\tyes'});await tick();
+  auctionCommit.submit('auction-review-form',{'roster-1':'1','rookie-0':'on','auction-reviewed':'on'});await tick();
+  auctionCommit.node('#cut-dialog').returnValue='confirm';auctionCommit.node('#cut-dialog').events.close();await tick();
+  assert.ok(auctionCommit.rpcCalls.some(r=>r.name==='spike_confirm_auction'));
   manager.route('#commissioner');assert.doesNotMatch(manager.node('#view').innerHTML,/trade-form|correction-form/);
   if(testSnapshot.seasons.length>1){live.route('#overview');live.changeYear(testSnapshot.seasons[1].year);assert.ok(live.node('#view').innerHTML.includes(testSnapshot.seasons[1].year+' league overview'));}
   const failure=screen({fetchError:true});await tick();assert.match(failure.node('#view').innerHTML,/HTTP 503/);assert.doesNotMatch(failure.node('#view').innerHTML,/Fourth &amp; Long/);
