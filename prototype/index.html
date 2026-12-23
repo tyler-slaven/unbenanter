@@ -6,14 +6,14 @@
   <meta name="description" content="Unbenannter fantasy football contract league — interface prototype">
   <title>Unbenannter · Contract League</title>
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; connect-src 'self' https://raserfohfszawcrdbthg.supabase.co https://api.sleeper.app; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <link rel="stylesheet" href="styles.css?v=20261223-terms">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; connect-src 'self' https://raserfohfszawcrdbthg.supabase.co https://api.sleeper.app; img-src 'self' https://sleepercdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <link rel="stylesheet" href="styles.css?v=20261223-offseason">
   <script defer src="demo-data.js"></script>
   <script defer src="backend.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=" crossorigin="anonymous"></script>
   <script defer src="auth.js?v=20261221-auth"></script>
   <script defer src="auction-import.js?v=20261222-import"></script>
-  <script defer src="app.js?v=20261223-terms"></script>
+  <script defer src="app.js?v=20261223-offseason"></script>
 </head>
 <body>
   <div class="shell">
@@ -29,6 +29,7 @@
         <a href="#activity" data-route="activity"><span class="nav-icon" aria-hidden="true">≡</span>Activity</a>
         <a href="#my-team" data-route="my-team"><span class="nav-icon" aria-hidden="true">◉</span>My team</a>
         <a href="#commissioner" data-route="commissioner"><span class="nav-icon" aria-hidden="true">⚙</span>Commissioner</a>
+        <a href="#rules" data-route="rules"><span class="nav-icon" aria-hidden="true">≡</span>League rules</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="demo-profile"><span class="team-avatar demo-avatar" id="profile-avatar">D</span><span><strong id="profile-title">Demo manager</strong><small id="profile-detail">Sample data only</small></span></div>
