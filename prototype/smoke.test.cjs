@@ -18,7 +18,7 @@ function screen({mode='',hash='#overview',fetchError=false,session=null,account=
   const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){},supabase:{createClient(url,key,options){
     assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);
     return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',session);},async signInWithOAuth(args){authCalls.push(args);return {data:{},error:null};},async signInWithOtp(args){authCalls.push(args);return {data:{},error:null};},async signOut(){return {data:{},error:null};}},
-      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_confirm_auction')return {data:{committed:true},error:null};
+      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_save_terms'||name==='spike_confirm_auction')return {data:{committed:true},error:null};
       return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
   }}};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
@@ -96,6 +96,39 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.match(rolled.node('#view').innerHTML,/2028 league overview/);
   rolled.changeYear(2027);assert.match(rolled.node('#view').innerHTML,/Final cap ledger/);
   rolled.route('#teams/2');assert.match(rolled.node('#view').innerHTML,/Traded Player/);assert.doesNotMatch(rolled.node('#view').innerHTML,/data-cut=/);
+  const pendingSnapshot={...testSnapshot,openYear:2027,revision:9,snapshotAt:'2027-08-30T10:00:00Z',
+    seasons:[{year:2027,phase:'active',capCents:20000,requiredSlots:19,auctionFinalizedAt:'2027-08-29T23:00:00Z',assignmentCutoffAt:'2027-09-06T04:00:00Z'}],
+    teams:[{id:1,name:'Database Example',initials:'DE',color:'#4678a5'},{id:2,name:'Other Team',initials:'OT',color:'#4678a5'}],
+    directory:[{id:'rookie',name:'Rookie Example',position:'WR'},{id:'vet',name:'Veteran Example',position:'QB'},{id:'other',name:'Other Award',position:'RB'}],
+    contracts:[{id:'rookie-contract',playerId:'rookie',teamId:1,startYear:2027,endYear:2027,salaryCents:1000,auctionAward:true,rookie:true,termPending:true,termEditable:true},
+      {id:'vet-contract',playerId:'vet',teamId:1,startYear:2027,endYear:2028,salaryCents:2000,auctionAward:true,rookie:false,termPending:false,termEditable:true},
+      {id:'other-contract',playerId:'other',teamId:2,startYear:2027,endYear:2027,salaryCents:1000,auctionAward:true,termPending:true,termEditable:true}],
+    obligations:[{contractId:'rookie-contract',playerId:'rookie',teamId:1,year:2027,kind:'salary',cents:1000,committed:true},{contractId:'vet-contract',playerId:'vet',teamId:1,year:2027,kind:'salary',cents:2000,committed:true},
+      {contractId:'other-contract',playerId:'other',teamId:2,year:2027,kind:'salary',cents:1000,committed:true}],
+    summaries:[{teamId:1,year:2027,salary:3000,dead:0,total:3000,count:2,space:17000,slots:17,minimum:1700,discretionary:15300,ready:true},{teamId:2,year:2027,salary:1000,dead:0,total:1000,count:1,space:19000,slots:18,minimum:1800,discretionary:17200,ready:true}],
+    activity:[]};
+  const owner=screen({session,hash:'#my-team',snapshot:pendingSnapshot,account:{teamId:1,isCommissioner:false}});await tick();
+  assert.match(owner.node('#view').innerHTML,/Assign new contracts/);
+  assert.match(owner.node('#view').innerHTML,/Contract term: Rookie Example/);
+  assert.match(owner.node('#view').innerHTML,/Contract term: Veteran Example/);
+  assert.doesNotMatch(owner.node('#view').innerHTML,/Contract term: Other Award/);
+  assert.match(owner.node('#view').innerHTML,/2028 projected cap space/);
+  owner.submit('term-form',{'term-rookie-contract':'3','term-vet-contract':'1','term-other-contract':'3'});await tick();
+  const saved=owner.rpcCalls.find(r=>r.name==='spike_save_terms');
+  assert.ok(saved);assert.equal(saved.params.p_revision,9);assert.equal(JSON.stringify(saved.params.p_choices),JSON.stringify([{contract_id:'rookie-contract',term:3},{contract_id:'vet-contract',term:1}]));
+  owner.route('#teams/1');assert.doesNotMatch(owner.node('#view').innerHTML,/id="term-form"/);
+  const termAdmin=screen({session,hash:'#commissioner',snapshot:pendingSnapshot,account:{isCommissioner:true}});await tick();
+  assert.match(termAdmin.node('#view').innerHTML,/Contract assignment progress/);
+  assert.match(termAdmin.node('#view').innerHTML,/2 unassigned/);
+  const lockedTerms=screen({session,hash:'#my-team',snapshot:{...pendingSnapshot,contracts:pendingSnapshot.contracts.map(c=>({...c,termEditable:false,termDefaulted:c.termPending,termPending:false}))},account:{teamId:1,isCommissioner:false}});await tick();
+  assert.match(lockedTerms.node('#view').innerHTML,/Defaulted to 1 year/);assert.doesNotMatch(lockedTerms.node('#view').innerHTML,/Save contract terms/);
+  const rehearsal=screen({mode:'demo&terms=1',hash:'#my-team'});await tick();
+  assert.match(rehearsal.node('#view').innerHTML,/Assign new contracts/);assert.match(rehearsal.node('#view').innerHTML,/7 unassigned/);
+  rehearsal.submit('term-form',{'term-term-demo-0':'3'});await tick();
+  assert.match(rehearsal.node('#view').innerHTML,/6 unassigned/);
+  assert.match(rehearsal.node('#view').innerHTML,/Saved.*editable/);assert.equal(rehearsal.rpcCalls.length,0);
+  rehearsal.submit('term-form',{'term-term-demo-0':'1'});await tick();
+  assert.match(rehearsal.node('#view').innerHTML,/6 unassigned/);
   const auctionAdmin=screen({session,hash:'#commissioner',account:{isCommissioner:true},auctionPlan:{year:2027,revision:0,new_count:1,keeper_count:0,issues:['Other Team: missing awards'],teams:[{team_id:1,vacancies:18,awards:1,budget_cents:18300,spent_cents:100,remaining_cents:18200}],can_finalize:false,rehearsal:true,terms_pending:true,confirmed_complete:false}});await tick();
   assert.match(auctionAdmin.node('#view').innerHTML,/Fetch Sleeper results/);
   auctionAdmin.submit('manual-import-form',{'draft-ref':'fixture','manual-text':'pick_no\tplayer_id\troster_id\tbid\tkeeper\trookie\n1\tp\t1\t1\tno\tyes'});await tick();
@@ -118,5 +151,5 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   demo.click({cut:demo.window.demoFixtures.contracts[0].id});assert.equal(demo.node('#cut-dialog').open,true);
   assert.match(demo.node('#cut-preview').innerHTML,/Available cap before cut/);assert.match(demo.node('#cut-preview').innerHTML,/Available cap after cut/);assert.doesNotMatch(demo.node('#cut-preview').innerHTML,/Discretionary/);
   demo.node('#cut-dialog').returnValue='confirm';demo.node('#cut-dialog').events.close();assert.match(demo.node('#toast').textContent,/Simulated cut recorded/);
-  console.log('PASS: database projection, guarded routes, season navigation, authenticated trade/correction previews and confirmation, future rights, cancellation, HTTP request shape, explicit failure, offline cut');
+  console.log('PASS: database projection, guarded routes, season navigation, authenticated trade/correction previews and confirmation, future rights, cancellation, HTTP request shape, explicit failure, offline cut, owner term assignment and revision, deadline defaults, commissioner progress, offline term rehearsal');
 })().catch(error=>{console.error(error);process.exitCode=1;});
