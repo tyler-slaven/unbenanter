@@ -38,7 +38,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
 (async()=>{
   const prodSession={user:{email:'manager@example.invalid'}};
   const signedOutProd=screen({production:true,mode:'demo',hash:'#pool'});await tick();
-  assert.equal(signedOutProd.requests.length,0);assert.equal(signedOutProd.rpcCalls.length,0);assert.match(signedOutProd.node('#view').innerHTML,/Continue with Discord/);
+  assert.equal(signedOutProd.requests.length,0);assert.equal(signedOutProd.rpcCalls.length,0);assert.match(signedOutProd.node('#view').innerHTML,/Continue with Discord/);assert.doesNotMatch(signedOutProd.node('#view').innerHTML,/email-signin|Send sign-in link/);
   signedOutProd.click({auth:'discord'});await tick();assert.equal(signedOutProd.authCalls[0].options.redirectTo,'https://tyler-slaven.github.io/unbenanter/');
   const lockedAccount={production:true,launchOpen:false,dataReady:false,canReadLeague:false,teamId:null,isCommissioner:false,claim:null,availableTeams:[],teams:[]};
   for(const mode of ['demo','review','database','']){
