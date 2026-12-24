@@ -1,11 +1,13 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
-  const base = window.demoFixtures;
+  const production=window.leagueEnvironment?.production===true;
+  const base = production?{openYear:2027,seasonCapCents:20000,requiredSlots:19,teams:[],directory:[],contracts:[],charges:[],obligations:[],summaries:[],activity:[],seasons:[],demoTeamId:null}:window.demoFixtures;
+  const returnKey=production?'unbenannter-prod-return':'unbenannter-return';
   const params=new URLSearchParams(location.search),mode=params.get('mode');
-  const hostedReview=mode==='review';
-  const reviewOnly=base.reviewOnly===true||hostedReview;
-  const connected = !reviewOnly&&(mode === 'database' || (mode !== 'demo' && location.protocol !== 'file:'));
+  const hostedReview=!production&&mode==='review';
+  const reviewOnly=!production&&(base.reviewOnly===true||hostedReview);
+  const connected = production||!reviewOnly&&(mode === 'database' || (mode !== 'demo' && location.protocol !== 'file:'));
   const state = {year:connected?null:2027,team:reviewOnly?base.demoTeamId:1,sort:'team',ascending:true,poolStatus:'available',rosterSort:'salary',position:'all',poolSort:'auto',query:'',page:1,preview:null};
   const termsRehearsal=!reviewOnly&&!connected&&params.get('terms')==='1';
   function demoCopy(){
@@ -17,7 +19,7 @@
     }
     return copy;
   }
-  let data = demoCopy(), toastTimer, loadState=connected||hostedReview?'loading':'ready', loadError='', loadSequence=0;
+  let data = demoCopy(), toastTimer, loadState=production?'waiting':connected||hostedReview?'loading':'ready', loadError='', loadSequence=0;
   let authStatus=connected?'loading':'signed-out', authError='', account=null, accountEmail='', claims=[], adminEvents=[], authSequence=0, authBusy=false, cutBusy=false;
   const auth=window.leagueAuth;
   let emailInput='', emailSent='', claimDraft=null, moreOpen=false;
@@ -213,7 +215,7 @@
   function teamPage(id,my=false){
     const t=team(id),s=stats(id),phase=seasonInfo()?.phase;
     const rows=(seasonInfo()?.archive?.contracts??data.contracts).filter(c=>isSalary(c,state.year,id)).sort((a,b)=>state.rosterSort==='name'?player(a.playerId).name.localeCompare(player(b.playerId).name):state.rosterSort==='end'?a.endYear-b.endYear||b.salaryCents-a.salaryCents:b.salaryCents-a.salaryCents);
-    const isManager=!reviewOnly&&my&&state.year===data.openYear&&id===myTeamId();
+    const isManager=!reviewOnly&&(!production||account?.launchOpen)&&my&&state.year===data.openYear&&id===myTeamId();
     const archive=seasonInfo()?.archive;
     const deadRows=archive?archive.obligations.filter(o=>o.teamId===id&&o.kind==='dead_cap').map(o=>({...o,player:player(o.playerId)?.name??'Prior release',reason:'Dead cap'})):data.charges.filter(c=>c.teamId===id&&c.year===state.year);
     const options=(archive?.contracts??data.contracts).filter(c=>c.teamId===id&&canExercise(c,state.year));
@@ -223,7 +225,7 @@
     const action=connected&&my&&!reviewOnly?'<button class="button secondary account-signout" data-auth="signout" type="button">Sign out</button>':teamSelect;
     const outcome=state.cutOutcome&&my&&state.cutOutcome.teamId===id?`<div class="notice cut-outcome ${state.cutOutcome.error?'warning':''}" role="status"><span>${esc(state.cutOutcome.message)}</span><button class="text-button" type="button" data-dismiss-cut>Dismiss</button></div>`:'';
     return `<div class="page-heading team-heading"><div class="heading-with-avatar">${avatar(t)}<div><h1>${esc(t.name)}</h1><p>${state.year} · ${my?(reviewOnly?'Manager preview':connected?'Manager view':'Demo manager view'):'Contract roster'}</p></div></div>${action}</div>`+
-      (my&&!reviewOnly?`<div class="mode-note">${connected?'Fictional development league. Cuts do not change Sleeper.':termsRehearsal?'Demo rehearsal · Selections are not saved.':'Demo manager view · Changes reset when reloaded.'}</div>`:'')+outcome+budgetHeader(s,phase)+
+      (my&&!reviewOnly?`<div class="mode-note">${connected?(production?'Contract league. Cuts do not change Sleeper.':'Fictional development league. Cuts do not change Sleeper.'):termsRehearsal?'Demo rehearsal · Selections are not saved.':'Demo manager view · Changes reset when reloaded.'}</div>`:'')+outcome+budgetHeader(s,phase)+
       (isManager&&(connected||termsRehearsal)?termsPanel(id):'')+
       `<section class="card roster-card"><div class="section-heading"><div><h2>Contract roster</h2><p>${s.count} retained players · ${state.year} guaranteed obligations</p></div><label class="roster-sort"><span>Sort</span><select id="roster-sort" class="select" aria-label="Sort contracts"><option value="salary" ${state.rosterSort==='salary'?'selected':''}>Salary</option><option value="end" ${state.rosterSort==='end'?'selected':''}>Contract end</option><option value="name" ${state.rosterSort==='name'?'selected':''}>Name</option></select></label></div>
       <div class="table-wrap roster-wrap" tabindex="0" role="region" aria-label="Team contract roster"><table class="roster-table responsive-table" role="table" aria-label="Team contract roster"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Player</th><th scope="col" role="columnheader" class="number">Annual salary</th><th scope="col" role="columnheader">Through</th>${yearCols.map((y,i)=>`<th scope="col" role="columnheader" class="number ${i===0?'column-year':''}">${y}</th>`).join('')}<th scope="col" role="columnheader">Option</th>${isManager?'<th scope="col" role="columnheader">Action</th>':''}</tr></thead><tbody role="rowgroup">
@@ -257,7 +259,7 @@
   }
 
   function activityPage(){
-    return heading('League activity',connected?'Public contract decisions from the fictional development ledger.':'Contract trades and releases.')+
+    return heading('League activity',connected?(production?'League contract decisions.':'Public contract decisions from the fictional development ledger.'):'Contract trades and releases.')+
       `<section class="card"><div class="section-heading"><h2>Transactions and actions</h2></div><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable transactions and actions"><table><thead><tr><th>Date</th><th>Team</th><th>Player / action</th><th>Type</th><th>Detail</th></tr></thead><tbody>${data.activity.map(a=>`<tr><td class="quiet">${esc(a.date)}</td><td>${teamLink(team(a.teamId))}</td><td class="player-name">${esc(a.player)}</td><td><span class="badge">${esc(a.action)}</span></td><td>${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function onboarding(step,title,description,body){
@@ -272,8 +274,12 @@
     if(authStatus==='error')return onboarding(0,'Welcome to Unbenannter','Your offseason starts here.',`<h2>Account unavailable</h2>${errorBox}<button class="button" data-auth="refresh">Retry account check</button>${accountEmail?accountLine:''}`);
     if(authStatus==='signed-out'){
       const signin= emailSent?`<h2>Check your email</h2><p role="status">Sign-in link sent to <strong>${esc(emailSent)}</strong>. Open the link in this same browser. Check spam if it does not arrive.</p>${errorBox}<div class="onboarding-actions"><button class="button" data-auth="email-resend" ${authBusy?'disabled':''}>Resend sign-in link</button><button type="button" class="button secondary" data-auth="email-change">Use a different email</button></div><button class="text-button" data-auth="email-change">Back to sign-in options</button>`:
-        `<h2>Sign in to your league</h2><p>Use Discord or a verified email address. You will choose your franchise next.</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><div class="signin-divider"><span>or sign in with email</span></div><form class="onboarding-form" id="email-signin"><label>Email address<input class="search" type="email" name="email" value="${esc(emailInput)}" required autocomplete="email" placeholder="you@example.com"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Send sign-in link</button></form><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`;
+        `<h2>Sign in to your league</h2><p>Use Discord or a verified email address. ${production?"Franchise selection opens when the commissioner releases the offseason.":"You will choose your franchise next."}</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><div class="signin-divider"><span>or sign in with email</span></div><form class="onboarding-form" id="email-signin"><label>Email address<input class="search" type="email" name="email" value="${esc(emailInput)}" required autocomplete="email" placeholder="you@example.com"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Send sign-in link</button></form><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`;
       return onboarding(0,'Welcome to Unbenannter','See your roster, make contract decisions and prepare for the next auction.',signin);
+    }
+    if(production&&!account?.launchOpen){
+      if(account?.canReadLeague)return onboarding(1,'Commissioner preview','The league is not open to managers yet.',accountLine+'<h2>Read-only preview</h2><p>Review the staged records before launch.</p><a class="button" href="#overview">League overview</a>');
+      return onboarding(1,'Your account is ready','The 2027 league is not open yet.',accountLine+'<h2>Prelaunch access</h2><p>You are signed in. Franchise selection and league records will be available after the commissioner opens the offseason.</p><button class="button secondary" data-auth="refresh">Check launch status</button>');
     }
     if(account?.teamId&&team(account.teamId))return teamPage(account.teamId,true);
     const claim=account?.claim,available=data.teams.filter(t=>account?.availableTeams?.includes(t.id));
@@ -350,7 +356,7 @@
     return `<section class="card"><div class="section-heading"><div><h2>Auction import · ${s.year}</h2><p>Read-only Sleeper draft results or a reviewed manual export. No changes until final confirmation.</p></div></div><div class="summary-content">
       <form id="sleeper-import-form" class="admin-form"><label class="admin-label">Sleeper draft ID or URL<input name="draft-id" class="search" type="text" required placeholder="Paste completed auction draft ID"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Fetch Sleeper results</button></form>
       <details class="import-fallback"><summary>Manual file or spreadsheet paste</summary><form id="manual-import-form" class="admin-form"><label class="admin-label">Draft reference<input class="search" name="draft-ref" value="manual-${s.year}" required></label><label class="admin-label">Upload TSV or raw Sleeper picks JSON<input type="file" name="manual-file" accept=".tsv,.txt,.json,text/tab-separated-values,application/json,text/plain"></label><label class="admin-label">Or paste tab-separated picks<textarea name="manual-text" rows="5" placeholder="${esc(importer.template)}"></textarea></label><p class="quiet">Required headers: pick_no, player_id, roster_id, bid (whole dollars), keeper (yes/no), rookie (yes/no). Optional: name, position. Separate columns with tabs. For raw Sleeper JSON, use its actual draft ID as reference.</p><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Load manual results</button></form></details>
-      <div class="account-actions"><button type="button" class="button ghost small" data-auction-sample>Load fictional rehearsal</button></div>
+      ${production?"":'<div class="account-actions"><button type="button" class="button ghost small" data-auction-sample>Load fictional rehearsal</button></div>'}
       ${stage?`<div class="notice"><span><strong>${stage.picks.length} source rows loaded.</strong> ${esc(stage.rehearsal?'Fictional rehearsal only.':stage.source==='sleeper'?'Completed Sleeper draft.':'Manual source; verify against the completed draft.')} Match each source roster to a franchise, then review every winning bid and rookie designation.</span></div>
       <form id="auction-review-form" class="admin-form" data-import-review>
         <h3>Franchise mapping</h3><div class="trade-grid">${rosterIds.map(id=>`<label class="admin-label">Sleeper roster ${id}<select class="select" name="roster-${id}" required><option value="">Select franchise</option>${data.teams.map(t=>`<option value="${t.id}" ${stage.rehearsal&&t.id===id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`).join('')}</div>
@@ -437,7 +443,8 @@
   function commissionClaims(){
     if(authStatus!=='signed-in'||!account?.isCommissioner)return heading('Commissioner','Commissioner access requires a verified account and an explicit role assignment.')+
       '<section class="card account-card"><div class="summary-content"><p>Sign in to manage franchise access. No account can promote itself.</p><a class="button" href="#my-team">Go to sign in</a></div></section>';
-    return heading('Commissioner','Manage season dates, franchise claims, trades and corrections in the fictional development league.',`<div class="account-actions"><a class="button" href="?mode=review#overview">Review real league</a><button class="button secondary" data-auth="signout">Sign out</button></div>`)+
+    if(production&&!account.launchOpen)return heading('Commissioner preview','League records are read-only until launch.')+'<section class="card account-card"><div class="summary-content"><a class="button" href="#overview">Review league</a> <button class="button secondary" data-auth="signout">Sign out</button></div></section>';
+    return heading('Commissioner',production?'Manage season dates, franchise claims, trades and corrections.':'Manage season dates, franchise claims, trades and corrections in the fictional development league.',`<div class="account-actions">${production?"":'<a class="button" href="?mode=review#overview">Review real league</a>'}<button class="button secondary" data-auth="signout">Sign out</button></div>`)+
       `<section class="card account-card"><div class="section-heading"><h2>Pending claims</h2><button class="button secondary" data-auth="refresh">Refresh</button></div><div class="summary-content">${claims.length?claims.map(c=>`<div class="claim-row"><div><strong>${esc(team(c.teamId)?.name||'Franchise')}</strong><small>${esc(c.email||'Verified account')}</small></div><div class="account-actions"><button class="button" data-review="approve" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Approve</button><button class="button secondary" data-review="reject" data-user="${esc(c.userId)}" ${authBusy?'disabled':''}>Decline</button></div></div>`).join(''):'<p>No pending claims.</p>'}${authError?`<p class="bad" role="alert">${esc(authError)}</p>`:''}</div></section>`+seasonControls()+auctionControls()+termProgress()+commissionerForms();
   }
   function commissionerPage(){
@@ -459,6 +466,16 @@
     // Navigation is presentation only; RPC authorization is still server-side.
     $('#commissioner-nav').hidden=reviewOnly||(connected&&!(authStatus==='signed-in'&&account?.isCommissioner));
     $('#nav-account-label').textContent=connected&&!signedIn?'Sign in':connected&&!account?.teamId?'My account':'My team';
+    if(production){
+      const readable=authStatus==='signed-in'&&account?.canReadLeague;
+      $('#season').disabled=!readable||loadState!=='ready';
+      $('#reset-demo').hidden=!readable;
+      $('#commissioner-nav').hidden=!readable||!account?.isCommissioner;
+      if(!readable){view.innerHTML=route()==='rules'?rulesPage()+'<a class="button" href="#my-team">Back to sign in</a>':accountPage();return;}
+      if(loadState!=='ready'){
+        view.innerHTML=heading('League records',loadState==='error'?'Could not load the league records.':'Loading your league…')+(loadState==='error'?'<section class="card"><div class="summary-content"><button class="button" data-retry>Retry connection</button> <button class="button secondary" data-auth="signout">Sign out</button></div></section>':'');return;
+      }
+    }
     if(hostedReview&&loadState!=='ready'){
       view.innerHTML=heading('Private offseason preview',loadState==='loading'?'Checking commissioner access…':'Commissioner sign-in required.')+
         (loadState==='error'?`<section class="card account-card"><div class="summary-content"><p role="alert">${esc(loadError)}</p><a class="button" href="?mode=database#my-team">Sign in to the development site</a> <a class="button secondary" href="?mode=review#overview">Retry preview</a></div></section>`:'');
@@ -477,7 +494,7 @@
     if(page==='pool')renderPoolList();
   }
   async function loadDatabase(){
-    if(reviewOnly)return;
+    if(reviewOnly||(production&&(!signedIn||!account?.canReadLeague)))return;
     const seq=++loadSequence;
     loadState='loading';$('#source-label').textContent='Connecting…';$('#season').disabled=true;$('#reset-demo').disabled=true;render();
     try {
@@ -490,8 +507,8 @@
       if(!data.seasons.some(s=>s.year===state.year))state.year=data.openYear;
       if(!team(state.team))state.team=data.teams[0].id;
       $('#season').innerHTML=data.seasons.map(s=>`<option value="${s.year}">${s.year}</option>`).join('');$('#season').value=String(state.year);
-      $('#source-label').textContent='Development database';
-      $('#source-footer').textContent='Connected to Supabase · Fictional league records · Updated '+new Date(data.snapshotAt).toLocaleString('en-US');
+      $('#source-label').textContent=production?'League records':'Development database';
+      $('#source-footer').textContent=(production?'League records · Updated ':'Connected to Supabase · Fictional league records · Updated ')+new Date(data.snapshotAt).toLocaleString('en-US');
       loadState='ready';
     }catch(error){if(seq!==loadSequence)return;loadState='error';loadError=error.message||'Connection failed.';$('#source-label').textContent='Database unavailable';$('#source-footer').textContent='No database records loaded.';}
     finally{if(seq===loadSequence){$('#reset-demo').disabled=false;$('#season').disabled=loadState!=='ready';render();}}
@@ -521,28 +538,35 @@
   let authStarted=false, signedIn=false;
   async function refreshAccount(){
     if(!signedIn)return;
+    if(production){++loadSequence;loadState='waiting';}
     const seq=++authSequence;authStatus='loading';account=null;claims=[];adminEvents=[];authError='';render();
     try{
       const next=await auth.rpc('spike_account_state');
-      const queue=next.isCommissioner?await auth.rpc('spike_list_franchise_claims'):[];
-      const events=next.isCommissioner?await auth.rpc('spike_admin_events'):[];
+      if(production&&next.production!==true)throw Error('Unexpected account environment.');
+      const queue=next.isCommissioner&&(!production||next.launchOpen)?await auth.rpc('spike_list_franchise_claims'):[];
+      const events=next.isCommissioner&&(!production||next.launchOpen)?await auth.rpc('spike_admin_events'):[];
       if(seq!==authSequence)return;
       account=next;claims=queue;adminEvents=events;authStatus='signed-in';claimDraft=null;
-      $('#profile-title').textContent=next.isCommissioner?'Development commissioner':next.teamId?'Development manager':'Verified account';
-      $('#profile-detail').textContent=next.teamId?'Franchise assigned':'Fictional league';
+      $('#profile-title').textContent=next.isCommissioner?(production?'Commissioner':'Development commissioner'):next.teamId?(production?'Manager':'Development manager'):'Verified account';
+      $('#profile-detail').textContent=next.teamId?'Franchise assigned':production?'League access':'Fictional league';
+      if(production){
+        if(next.canReadLeague)await loadDatabase();
+        else {data=demoCopy();data.teams=next.teams??[];playerIndex=new Map();obligationIndex=new Map();summaryIndex=new Map();loadState='waiting';}
+      }
     }catch(error){if(seq!==authSequence)return;authStatus='error';authError=error.message||'Account access could not be checked.';}
     finally{if(seq===authSequence)render();}
   }
   function startAuth(){
     if(authStarted){refreshAccount();return;}
     try{
-      if(!auth)throw Error('Authentication is not available. Reload the current development page.');
+      if(!auth)throw Error('Authentication is not available. Reload this page.');
       auth.start(async session=>{
+        if(production){++loadSequence;data=demoCopy();playerIndex=new Map();obligationIndex=new Map();summaryIndex=new Map();loadState='waiting';}
         ++authSequence;account=null;claims=[];adminEvents=[];authError='';authBusy=false;signedIn=Boolean(session?.user);accountEmail=session?.user?.email||'';
-        if(!signedIn){authStatus='signed-out';claimDraft=null;state.cutOutcome=null;if(callbackError&&location.hash!=='#my-team')location.hash='#my-team';$('#profile-title').textContent='Development viewer';$('#profile-detail').textContent='Fictional records · Sign in';if(dialog.open){state.preview=null;dialog.close();}render();return;}
+        if(!signedIn){authStatus='signed-out';claimDraft=null;state.cutOutcome=null;if(callbackError&&location.hash!=='#my-team')location.hash='#my-team';$('#profile-title').textContent=production?'League visitor':'Development viewer';$('#profile-detail').textContent=production?'Sign in':'Fictional records · Sign in';if(dialog.open){state.preview=null;dialog.close();}render();return;}
         emailSent='';emailInput='';dismissCallbackError();
         await refreshAccount();
-        try{if(sessionStorage.getItem('unbenannter-return')==='my-team'){sessionStorage.removeItem('unbenannter-return');location.hash='my-team';render();}}catch(_){/* sign-in remains usable */}
+        try{if(sessionStorage.getItem(returnKey)==='my-team'){sessionStorage.removeItem(returnKey);location.hash='my-team';render();}}catch(_){/* sign-in remains usable */}
       });authStarted=true;
     }catch(error){authStatus='error';authError=error.message;render();}
   }
@@ -555,7 +579,7 @@
     try{
       if(action==='discord'){await auth.discord();return;}
       if(action==='email-resend'&&emailSent){await auth.email(emailSent);toast('A new sign-in link was requested.');}
-      if(action==='signout'){await auth.signOut();signedIn=false;accountEmail='';account=null;claims=[];adminEvents=[];emailSent='';emailInput='';claimDraft=null;state.cutOutcome=null;authStatus='signed-out';++authSequence;location.hash='my-team';render();}
+      if(action==='signout'){await auth.signOut();if(production){++loadSequence;data=demoCopy();playerIndex=new Map();obligationIndex=new Map();summaryIndex=new Map();loadState='waiting';}signedIn=false;accountEmail='';account=null;claims=[];adminEvents=[];emailSent='';emailInput='';claimDraft=null;state.cutOutcome=null;authStatus='signed-out';++authSequence;location.hash='my-team';render();}
     }catch(error){authError=error.message||'The account action failed. Try again.';}
     finally{authBusy=false;render();}
   }
@@ -574,7 +598,7 @@
         emailInput=String(fields.get('email')||'').trim();await auth.email(emailInput);emailSent=emailInput;
       }else{
         if(!signedIn||authStatus!=='signed-in'||account?.teamId||account?.claim?.status==='pending'||!account?.availableTeams?.includes(claimDraft))throw Error('Franchise access changed. Refresh access before requesting a team.');
-        account=await auth.rpc('spike_request_franchise',{p_team:claimDraft});claimDraft=null;toast('Franchise request sent for commissioner approval.');
+        account=await auth.rpc('spike_request_franchise',{p_team:claimDraft});if(production)await refreshAccount();claimDraft=null;toast('Franchise request sent for commissioner approval.');
       }
     }catch(error){authError=error.message||'The request failed. Try again.';}
     finally{authBusy=false;render();}
@@ -610,7 +634,7 @@
         const before=p.budget_before,after=p.budget_after;
         state.preview={contractId,server:p,requestId:crypto.randomUUID()};
         $('#dialog-title').textContent='Cut '+player(current.playerId).name+'?';
-        $('#confirm-cut').textContent='Confirm development cut';
+        $('#confirm-cut').textContent=production?'Confirm cut':'Confirm development cut';
         $('#cut-preview').innerHTML=`<p class="dialog-description">Releases contract rights beginning ${esc(p.effective_year)}. ${p.effective_year>data.openYear?'The locked current-year auction roster and budget do not change.':'The player enters the upcoming auction pool.'} Any committed-year salary remains unchanged.</p>${p.changes.length?`<div class="dialog-table" tabindex="0" role="region" aria-label="Scrollable cut charges"><table><thead><tr><th>Season</th><th class="number">Before</th><th class="number">Dead cap after</th><th class="number">Cap freed</th></tr></thead><tbody>${p.changes.map(r=>`<tr><td>${r.year}</td><td class="number">${fmt(r.before_cents)}</td><td class="number">${fmt(r.after_cents)}</td><td class="number good">${fmt(r.before_cents-r.after_cents)}</td></tr>`).join('')}</tbody></table></div>`:'<p>No guaranteed salary changes.</p>'}${p.relinquishes_option?'<p class="dialog-description">The unexercised rookie option will also be relinquished.</p>':''}<div class="preview-summary"><div><span>${esc(p.budget_year)} cap before cut</span><strong>${fmt(before.available_cents)}</strong></div><div><span>${esc(p.budget_year)} cap after cut</span><strong>${fmt(after.available_cents)}</strong></div><div><span>Required open slots</span><strong>${before.vacancies} → ${after.vacancies}</strong></div><div><span>Auction status</span><strong class="${after.ready?'good':'bad'}">${after.ready?'Ready':`${fmt(-after.discretionary_cents)} short`}</strong></div></div><p class="dialog-description">This is a final release in the fictional development ledger (commissioner correction only). No real Sleeper roster changes. ${current.termEditable?'This also locks the selected contract term.':''}</p>`;
         dialog.returnValue='';dialog.showModal();
       }catch(error){toast(error.message||'Could not preview the cut.');}
@@ -691,13 +715,13 @@
       authBusy=true;
       try{
         await auth.rpc('spike_confirm_admin',{p_action:action,p_input:input,p_revision:server.revision,p_first_open:server.first_open,p_request:requestId});
-        await loadDatabase();await refreshAccount();toast(action==='trade'?'Development trade recorded.':'Audited correction recorded.');
+        await loadDatabase();await refreshAccount();toast(action==='trade'?production?'Trade recorded.':'Development trade recorded.':'Audited correction recorded.');
       }catch(error){await loadDatabase();await refreshAccount();toast('Action could not be confirmed: '+error.message);}
       finally{authBusy=false;render();}return;
     }
     if(connected&&dialog.returnValue==='confirm'&&state.preview?.server&&!cutBusy){
       const {contractId,server,requestId}=state.preview;state.preview=null;cutBusy=true;
-      try{const c=data.contracts.find(x=>x.id===contractId),name=player(c.playerId).name;await auth.rpc('spike_confirm_cut',{p_contract:contractId,p_revision:server.revision,p_effective_year:server.effective_year,p_request:requestId});state.cutOutcome={teamId:c.teamId,message:`${name} cut recorded. ${server.budget_year} budget: ${fmt(server.budget_after.available_cents)}; ${server.budget_after.vacancies} open spots. No live Sleeper data changed.`};await loadDatabase();if(account?.isCommissioner)await refreshAccount();toast('Development cut recorded. No live Sleeper data changed.');}
+      try{const c=data.contracts.find(x=>x.id===contractId),name=player(c.playerId).name;await auth.rpc('spike_confirm_cut',{p_contract:contractId,p_revision:server.revision,p_effective_year:server.effective_year,p_request:requestId});state.cutOutcome={teamId:c.teamId,message:`${name} cut recorded. ${server.budget_year} budget: ${fmt(server.budget_after.available_cents)}; ${server.budget_after.vacancies} open spots. No live Sleeper data changed.`};await loadDatabase();if(account?.isCommissioner)await refreshAccount();toast(production?'Cut recorded. No live Sleeper data changed.':'Development cut recorded. No live Sleeper data changed.');}
       catch(error){state.cutOutcome={teamId:account?.teamId,error:true,message:'Cut could not be confirmed: '+error.message+' Review the refreshed roster before trying again.'};await loadDatabase();toast(state.cutOutcome.message);}
       finally{cutBusy=false;}return;
     }
@@ -708,7 +732,11 @@
     }
     state.preview=null;
   });
-  if(connected){
+  if(production){
+    $('#profile-avatar').textContent='U';$('#profile-title').textContent='League visitor';$('#profile-detail').textContent='Sign in';
+    $('#reset-demo').textContent='Refresh league';$('#reset-demo').hidden=true;$('#mode-link').hidden=true;$('#footer-mode-link').hidden=true;
+    $('#source-label').textContent='League prelaunch';$('#source-footer').textContent='Unbenannter contract league · Manager access not yet open';render();startAuth();
+  }else if(connected){
     $('#profile-avatar').textContent='V';$('#profile-title').textContent='Development viewer';$('#profile-detail').textContent='Fictional records · Sign in';
     $('#reset-demo').textContent='Refresh database';$('#mode-link').href='?mode=demo';$('#mode-link').textContent='Offline demo';
     $('#footer-mode-link').href='?mode=demo';$('#footer-mode-link').textContent='Offline demo';
