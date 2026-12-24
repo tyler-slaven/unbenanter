@@ -174,6 +174,14 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.match(hosted.node('#pool-results').innerHTML,/responsive-table/);
   hosted.search('Continuing Player');assert.match(hosted.node('#pool-results').innerHTML,/No available matches/);assert.match(hosted.node('#pool-results').innerHTML,/Continuing Player/);assert.match(hosted.node('#pool-results').innerHTML,/Review Franchise/);assert.match(hosted.node('#pool-results').innerHTML,/Through 2027/);assert.match(hosted.node('#pool-results').innerHTML,/\$25/);
   hosted.search('Waiver Rental');assert.match(hosted.node('#pool-results').innerHTML,/Waiver Rental/);assert.doesNotMatch(hosted.node('#pool-results').innerHTML,/Continuing Player/);hosted.click({},['data-pool-reset']);assert.match(hosted.node('#pool-results').innerHTML,/Expired One Year/);
+  // Position pills filter the same inventory as the previous select, preserving search/status.
+  assert.match(hosted.node('#view').innerHTML,/role="group" aria-label="Filter position"/);
+  assert.match(hosted.node('#view').innerHTML,/data-pool-position="all" aria-pressed="true"/);
+  assert.equal((hosted.node('#view').innerHTML.match(/data-pool-position=/g)||[]).length,7);
+  hosted.click({poolPosition:'WR'});assert.match(hosted.node('#pool-results').innerHTML,/Waiver Rental/);assert.doesNotMatch(hosted.node('#pool-results').innerHTML,/Expired One Year/);
+  hosted.click({poolPosition:'TE'});assert.match(hosted.node('#pool-results').innerHTML,/No players match/);
+  hosted.click({poolPosition:'all'});assert.match(hosted.node('#pool-results').innerHTML,/Expired One Year/);
+  hosted.click({poolPosition:'WR'});hosted.click({},['data-pool-reset']);assert.match(hosted.node('#view').innerHTML,/data-pool-position="all" aria-pressed="true"/);
   assert.match(hosted.node('#view').innerHTML,/Awaiting 2027 values/);
   assert.doesNotMatch(hosted.node('#pool-results').innerHTML,/2027 value<\/th>/);
   // Synthetic values deliberately differ from historical bids to verify sorting and zero/missing handling.

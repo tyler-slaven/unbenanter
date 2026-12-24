@@ -257,3 +257,18 @@ dialog{background:var(--surface)}
   .with-projection .pool-owner{grid-row:3;grid-column:1}
   .with-projection .pool-salary{grid-row:3;grid-column:2}
 }
+
+/* Single-selection position strip; native buttons retain keyboard focus and pressed semantics. */
+.position-control{display:flex;flex-direction:column;gap:5px;min-width:0;flex:0 1 auto}
+.position-label{font-size:12px;font-weight:700;color:var(--ink)}
+.position-pills{background:var(--surface-subtle);border:1px solid var(--line);border-radius:999px;padding:3px;display:flex;align-items:center;gap:1px;min-height:45px}
+.position-pills button{appearance:none;-webkit-appearance:none;flex:1 1 0;min-width:34px;min-height:36px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);font-weight:800;font-size:12px;line-height:1;padding:4px 8px;text-align:center;white-space:nowrap}
+.position-pills button[aria-pressed=true]{background:#24364f;color:#fff;border-color:#24364f}
+:root[data-theme=dark] .position-pills button[aria-pressed=true]{background:#c8d5e5;color:#142338;border-color:#c8d5e5}
+.position-pills button:not([aria-pressed=true]):hover{background:var(--surface-raised);color:var(--ink)}
+.position-pills button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:900px){
+  .pool-card .filters{display:block;width:100%}
+  .position-control{width:100%}
+  .position-pills button{min-width:0;min-height:44px;padding:4px 2px}
+}
