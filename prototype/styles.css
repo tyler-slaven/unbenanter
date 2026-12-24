@@ -244,3 +244,16 @@ dialog{background:var(--surface)}
 @media(hover:hover){
   .responsive-table tbody>tr:hover{background:var(--surface-raised)}
 }
+
+/* Keep projected benchmarks distinct from actual winning bids. */
+.pool-projection{color:var(--accent);font-weight:750}
+.pool-context .table-link{font-size:inherit}
+@media(max-width:900px){
+  .inventory-table .pool-row.with-projection{grid-template-columns:minmax(0,1fr) minmax(95px,auto)}
+  .with-projection .pool-projection{grid-row:1;grid-column:2;font-size:16px}
+  .with-projection .pool-bid{grid-row:2;grid-column:2;font-size:13px;align-self:start}
+  .with-projection .pool-availability{grid-row:2;grid-column:1;display:block!important}
+  .with-projection .pool-availability .player-meta{margin-top:3px}
+  .with-projection .pool-owner{grid-row:3;grid-column:1}
+  .with-projection .pool-salary{grid-row:3;grid-column:2}
+}
