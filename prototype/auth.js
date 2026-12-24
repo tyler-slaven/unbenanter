@@ -29,7 +29,7 @@
     unwrap(await getClient().auth.signInWithOAuth({provider:'discord',options:{redirectTo}}));
   }
   async function email(address) {
-    if(window.leagueEnvironment?.production&&window.leagueEnvironment.emailEnabled!==true)throw Error('Email sign-in is not enabled for this league. Continue with Discord.');
+    if(window.leagueEnvironment?.emailEnabled!==true)throw Error('Email sign-in is not enabled for this league. Continue with Discord.');
     sessionStorage.setItem((window.leagueEnvironment?.production?'unbenannter-prod-return':'unbenannter-return'),'my-team');
     unwrap(await getClient().auth.signInWithOtp({email:address,options:{emailRedirectTo:redirectTo,shouldCreateUser:true}}));
   }
