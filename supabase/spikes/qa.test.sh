@@ -60,3 +60,20 @@ SQL
 # Run production access gate against isolated fictional fixtures, never hosted development.
 "${psql[@]}" -f ../production/prelaunch.sql
 "${psql[@]}" -f ../production/prelaunch.test.sql
+
+# Install and grant the reviewed production command wrappers only in isolated CI.
+"${psql[@]}" -f ../production/launch-permissions.sql
+"${psql[@]}" -f ../production/launch-grants.sql
+"${psql[@]}" -f ../production/launch-permissions.test.sql
+"${psql[@]}" -c "update ledger_spike.production_gate set data_ready=true,launch_open=true where id"
+for fixture in franchise-claims commissioner-actions season-controls; do
+  "${psql[@]}" -f "$fixture.test.sql"
+done
+{ sed '/^rollback;$/,$d' auction-import.test.sql; cat contract-terms.test.sql; printf '\nrollback;\nselect $$PASS: released auction import and contract terms$$ as result;\n'; } | "${psql[@]}"
+"${psql[@]}" -c "update ledger_spike.production_gate set launch_open=false,data_ready=false where id"
+"${psql[@]}" <<'SQL'
+do $$ begin
+ if (select working_year from ledger_spike.league_state where id)<>2027 or (select revision from ledger_spike.league_state where id)<>0 or exists(select 1 from auth.users) or exists(select 1 from ledger_spike.production_gate where launch_open or data_ready) then raise exception 'FAIL persisted released fixture'; end if;
+end $$;
+select 'PASS: all original fixtures repeated under production permissions and rolled back' result;
+SQL
