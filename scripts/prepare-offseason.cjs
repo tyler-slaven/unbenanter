@@ -51,11 +51,26 @@ assert.equal(futureContracts.length,active.length+released);
 assert.ok(futureContracts.every(c=>assignments.get(c.playerId)?.term>1),'No expired/waiver rentals in future rights ledger');
 assert.ok(charges.every(c=>futureContracts.some(f=>c.id.startsWith(f.id+'-'))),'No dead cap on rentals or one-year deals');
 const snapshot={teams,directory,contracts:futureContracts,charges,activity:activity.reverse().map(a=>({...a,date:a.date.slice(0,10)})),seasonCapCents:20000,requiredSlots:19,openYear:2027,demoTeamId:4,reviewOnly:true,sourceDate:fs.statSync(path.join(dir,'sleeper-transactions.json')).mtime.toISOString().slice(0,10),seasons:[2027,2028,2029].map(year=>({year,phase:year===2027?'offseason_open':'planned',capCents:20000,requiredSlots:19}))};
+// Optional, separately verified FantasyPros export remains private.
+const benchmarkName='fantasypros-auction-values-2027';
+if(fs.existsSync(path.join(dir,benchmarkName+'.json'))){
+  const benchmark=read(benchmarkName);
+  assert.ok(benchmark&&benchmark.source==='FantasyPros'&&benchmark.season===2027&&benchmark.scoring==='HALF'&&benchmark.budgetCents===20000&&benchmark.teamCount===12,'Expected 2027 FantasyPros 12-team half-PPR $200 values');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(benchmark.asOf)&&Number.isFinite(Date.parse(benchmark.asOf)),'FantasyPros source as-of date required');
+  assert.ok(benchmark.valuesCents&&typeof benchmark.valuesCents==='object'&&!Array.isArray(benchmark.valuesCents),'Expected values keyed by Sleeper player ID');
+  const entries=Object.entries(benchmark.valuesCents),ids=new Set(directory.map(p=>p.id));
+  assert.ok(entries.length,'FantasyPros values must not be empty');
+  for(const [id,value] of entries){
+    assert.ok(ids.has(id),`Unmatched FantasyPros player ID: ${id}; reconcile the catalog first`);
+    assert.ok(Number.isInteger(value)&&value>=0&&value<=20000,`Invalid FantasyPros value for ${id}`);
+  }
+  snapshot.auctionValues={2027:benchmark};
+}
 const report={league:league.name,auctionPicks:draft.length,totalAuctionDollars:draft.reduce((s,p)=>s+Number(p.metadata.amount),0),assignedContracts:assignments.size,initialMultiYear:multi.size,active:active.length,released,expiredContracts,rentals,validatedTransactionCount:historical.length,newEvents,rosterCount:rosters.length,directoryCount:directory.length,projectedAvailable:uncontracted,teams:audit};
 fs.writeFileSync(path.join(dir,'offseason-reconciliation.json'),JSON.stringify(report,null,2));
 fs.writeFileSync(path.join(dir,'offseason-preview.json'),JSON.stringify(snapshot));
 const preview=path.join(dir,'offseason-preview');fs.mkdirSync(preview,{recursive:true});
-for(const f of ['index.html','styles.css','app.js','backend.js','auth.js','auction-import.js'])fs.copyFileSync(path.join(root,'prototype',f),path.join(preview,f));
+for(const f of ['index.html','styles.css','app.js','backend.js','auth.js','auction-import.js','theme.js'])fs.copyFileSync(path.join(root,'prototype',f),path.join(preview,f));
 fs.writeFileSync(path.join(preview,'demo-data.js'),'// PRIVATE read-only review; never publish.\nwindow.demoFixtures='+JSON.stringify(snapshot)+';\n');
 // Do not load the remote authentication library for this review, even accidentally.
 const localHtml=fs.readFileSync(path.join(preview,'index.html'),'utf8').replace(/^\s*<script defer src="https:\/\/cdn\.jsdelivr\.net[^\n]*<\/script>\r?\n/m,'');
