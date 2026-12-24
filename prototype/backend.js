@@ -6,16 +6,23 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
+      const production=window.leagueEnvironment?.production===true;
+      let snapshot;
+      if(production){
+        snapshot=await window.leagueAuth.rpc('spike_league_snapshot');
+        if(snapshot?.production!==true)throw new Error('Unexpected database environment.');
+      }else{
       const response = await fetch(url + '/rest/v1/rpc/spike_league_snapshot', {
         method: 'POST', headers: {apikey: key, 'Content-Type': 'application/json'},
         body: '{}', cache: 'no-store', signal: controller.signal
       });
       if (!response.ok) throw new Error('Database request failed (HTTP ' + response.status + ').');
-      const snapshot = await response.json();
+      snapshot = await response.json();
+      }
       if (!snapshot || !Number.isInteger(snapshot.openYear) ||
           !Array.isArray(snapshot.teams) || !snapshot.teams.length ||
           !['directory','contracts','obligations','summaries','seasons','activity'].every(k => Array.isArray(snapshot[k]))) {
-        throw new Error('The development database returned an incomplete snapshot.');
+        throw new Error('The database returned an incomplete snapshot.');
       }
       const players = new Map(snapshot.directory.map(p => [p.id,p]));
       return {...snapshot, demoTeamId:null,
