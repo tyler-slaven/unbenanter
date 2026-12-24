@@ -7,7 +7,8 @@
   <title>Unbenannter · Contract League</title>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; connect-src 'self' https://raserfohfszawcrdbthg.supabase.co https://api.sleeper.app; img-src 'self' https://sleepercdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <link rel="stylesheet" href="styles.css?v=20261223-navy">
+  <link rel="stylesheet" href="styles.css?v=20261223-reading">
+  <script src="theme.js?v=20261223-reading"></script>
   <script defer src="demo-data.js"></script>
   <script defer src="backend.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=" crossorigin="anonymous"></script>
@@ -44,7 +45,9 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">U</span><strong>UNBENANNTER</strong></div>
         <div class="topbar-context"><span class="phase-dot"></span><span id="phase-label">2027 offseason</span><span class="topbar-separator"></span><span class="demo-label" id="source-label">Interactive prototype</span></div>
-        <label class="season-select">Season <select id="season" aria-label="View season"><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option></select></label>
+        <div class="topbar-actions"><label class="season-select">Season <select id="season" aria-label="View season"><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option></select></label>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark</span></button>
+        </div>
       </header>
       <div id="view" class="content" tabindex="-1"></div>
       <footer class="footer"><span id="source-footer">Demo league data · No accounts, live records, or persistent changes</span> · <a id="footer-mode-link" class="table-link" href="?mode=database">Development database</a></footer>
