@@ -2,6 +2,10 @@
 
 A contract and auction-budget manager for a 12-team dynasty fantasy football league.
 
+## Production status
+
+The [clean production URL](https://tyler-slaven.github.io/unbenanter/) uses its own free Supabase project, with a closed prelaunch gate and no demo records. Setup, authorization and cutover details: [production runbook](supabase/production/README.md). The 2026 season is not archived and manager access is not open.
+
 ## Development status
 
 The approved interface prototype is in [`prototype/`](prototype/). Open `prototype/index.html` in a browser; no installation or build is required. All prototype records are fictional; offline demo changes are temporary simulations.
