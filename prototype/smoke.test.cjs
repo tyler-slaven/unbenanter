@@ -11,22 +11,23 @@ const sampleSnapshot={
   summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true},{teamId:2,year:2027,salary:0,dead:0,total:0,count:0,space:20000,slots:19,minimum:1900,discretionary:18100,ready:true}],activity:[]
 };
 const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):sampleSnapshot;
-function screen({mode='',hash='#overview',query='',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,auctionPlan=null,snapshot=testSnapshot,reviewData=null,reviewSnapshot=null,emailError=null,cutPlan=null,cutError=null}={}){
+function screen({production=false,mode='',hash='#overview',query='',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,auctionPlan=null,snapshot=testSnapshot,reviewData=null,reviewSnapshot=null,emailError=null,cutPlan=null,cutError=null}={}){
   const elements=new Map(),winEvents={},requests=[],rpcCalls=[],authCalls=[];
   const node=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',events:{},
     addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;}});return elements.get(id);};
   const location={protocol:'https:',search:mode?'?mode='+mode+(query?'&'+query:''):query?'?'+query:'',hash};
   const window={addEventListener:(name,fn)=>{winEvents[name]=fn;},scrollTo(){},supabase:{createClient(url,key,options){
-    assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);
+    assert.equal(options.auth.flowType,'pkce');assert.match(key,/^sb_publishable_/);if(production)assert.equal(url,'https://production.example.invalid');
     return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',session);},async signInWithOAuth(args){authCalls.push(args);return {data:{},error:null};},async signInWithOtp(args){authCalls.push(args);return {data:{},error:emailError?{message:emailError}:null};},async signOut(){return {data:{},error:null};}},
-      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_offseason_review'&&reviewSnapshot)return {data:reviewSnapshot,error:null};if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_request_franchise')return {data:{...account,claim:{teamId:params.p_team,status:'pending'}},error:null};if(name==='spike_preview_cut'&&cutPlan)return {data:cutPlan,error:null};if(name==='spike_confirm_cut')return {data:{committed:!cutError},error:cutError?{message:cutError}:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_save_terms'||name==='spike_confirm_auction')return {data:{committed:true},error:null};
+      async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_offseason_review'&&reviewSnapshot)return {data:reviewSnapshot,error:null};if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_league_snapshot')return {data:snapshot,error:null};if(name==='spike_request_franchise')return {data:{...account,claim:{teamId:params.p_team,status:'pending'}},error:null};if(name==='spike_preview_cut'&&cutPlan)return {data:cutPlan,error:null};if(name==='spike_confirm_cut')return {data:{committed:!cutError},error:cutError?{message:cutError}:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_save_terms'||name==='spike_confirm_auction')return {data:{committed:true},error:null};
       return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
   }}};
+  if(production)window.leagueEnvironment={production:true,url:'https://production.example.invalid',key:'sb_publishable_mock',redirectTo:'https://tyler-slaven.github.io/unbenanter/'};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
     AbortController,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},crypto:require('node:crypto').webcrypto,
     FormData:class {constructor(form){this.fields=form.fields;}get(key){const v=this.fields[key];return Array.isArray(v)?v[0]??null:v??null;}getAll(key){return this.fields[key]??[];}},
     fetch:async(url,options)=>{requests.push({url,options});return fetchError?{ok:false,status:503}:{ok:true,json:async()=>structuredClone(snapshot)};}});
-  files.forEach((code,i)=>{vm.runInContext(code,context);if(i===0&&reviewData)window.demoFixtures=structuredClone(reviewData);});
+  files.forEach((code,i)=>{if(production&&i===0)return;vm.runInContext(code,context);if(i===0&&reviewData)window.demoFixtures=structuredClone(reviewData);});
   return {node,window,requests,rpcCalls,authCalls,route(hash){location.hash=hash;winEvents.hashchange();},
     changeYear(y){node('#season').events.change({target:{value:String(y)}});},
     submit(id,fields){node('#view').events.submit({target:{id,fields,querySelector:()=>({disabled:false})},preventDefault(){}});},
@@ -35,6 +36,28 @@ function screen({mode='',hash='#overview',query='',fetchError=false,session=null
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
 (async()=>{
+  const prodSession={user:{email:'manager@example.invalid'}};
+  const signedOutProd=screen({production:true,mode:'demo',hash:'#pool'});await tick();
+  assert.equal(signedOutProd.requests.length,0);assert.equal(signedOutProd.rpcCalls.length,0);assert.match(signedOutProd.node('#view').innerHTML,/Continue with Discord/);
+  signedOutProd.click({auth:'discord'});await tick();assert.equal(signedOutProd.authCalls[0].options.redirectTo,'https://tyler-slaven.github.io/unbenanter/');
+  const lockedAccount={production:true,launchOpen:false,dataReady:false,canReadLeague:false,teamId:null,isCommissioner:false,claim:null,availableTeams:[],teams:[]};
+  for(const mode of ['demo','review','database','']){
+    const locked=screen({production:true,mode,session:prodSession,hash:'#teams/2',account:lockedAccount});await tick();
+    assert.match(locked.node('#view').innerHTML,/Prelaunch access/);assert.equal(locked.requests.length,0);assert.deepEqual(locked.rpcCalls.map(c=>c.name),['spike_account_state']);
+    locked.route('#pool');assert.match(locked.node('#view').innerHTML,/Prelaunch access/);
+    locked.route('#commissioner');assert.match(locked.node('#view').innerHTML,/Prelaunch access/);
+    assert.ok(locked.node('#commissioner-nav').hidden);
+  }
+  const prodSnapshot={...sampleSnapshot,production:true,launchOpen:false};
+  const preview=screen({production:true,session:prodSession,hash:'#overview',account:{...lockedAccount,isCommissioner:true,canReadLeague:true,dataReady:true},snapshot:prodSnapshot});await tick();
+  assert.match(preview.node('#view').innerHTML,/2027 league overview/);assert.deepEqual(preview.rpcCalls.map(c=>c.name),['spike_account_state','spike_league_snapshot']);assert.equal(preview.requests.length,0);
+  preview.route('#commissioner');assert.match(preview.node('#view').innerHTML,/read-only until launch/);assert.doesNotMatch(preview.node('#view').innerHTML,/Record trade/);
+  preview.route('#my-team');assert.match(preview.node('#view').innerHTML,/Read-only preview/);
+  preview.click({auth:'signout'});await tick();preview.route('#pool');assert.match(preview.node('#view').innerHTML,/Continue with Discord/);assert.doesNotMatch(preview.node('#view').innerHTML,/Database Player/);
+  const invalid=screen({production:true,session:prodSession,account:{...lockedAccount,isCommissioner:true,dataReady:true,canReadLeague:true},snapshot:sampleSnapshot});await tick();assert.match(invalid.node('#view').innerHTML,/Could not load the league records/);
+  const approved=screen({production:true,session:prodSession,hash:'#my-team',account:{...lockedAccount,launchOpen:true,dataReady:true,canReadLeague:true,teamId:1},snapshot:{...prodSnapshot,launchOpen:true}});await tick();assert.match(approved.node('#view').innerHTML,/Database Player/);
+  const unapproved=screen({production:true,session:prodSession,hash:'#pool',account:{...lockedAccount,dataReady:true,launchOpen:true,availableTeams:[1],teams:sampleSnapshot.teams}});await tick();assert.match(unapproved.node('#view').innerHTML,/Choose your franchise/);assert.equal(unapproved.requests.length,0);assert.deepEqual(unapproved.rpcCalls.map(c=>c.name),['spike_account_state']);
+  console.log('PASS: production has no demo fallback or anonymous requests; staged commissioner read-only, wrong environment rejected, signed-out state cleared, approved membership required.');
   const live=screen();await tick();
   assert.equal(live.requests.length,1);
   assert.match(live.requests[0].url,/\.supabase\.co\/rest\/v1\/rpc\/spike_league_snapshot$/);

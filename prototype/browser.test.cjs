@@ -7,9 +7,10 @@ const assert=require('node:assert/strict');
 const root=__dirname;
 const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
-  const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-  if(!/^[a-z0-9-]+\.(html|css|js)$/i.test(name)){res.writeHead(404).end();return;}
-  try{const data=await readFile(path.join(root,name));res.writeHead(200,{'Content-Type':{'.html':'text/html','.css':'text/css','.js':'application/javascript'}[path.extname(name)]});res.end(data);}
+  const prod=url.pathname.startsWith('/unbenanter/');
+  const name=prod?(url.pathname==='/unbenanter/'?'index.html':url.pathname.slice('/unbenanter/'.length)):url.pathname==='/'?'index.html':url.pathname.slice(1);
+  if(!/^(?:prototype\/)?[a-z0-9-]+\.(html|css|js)$/i.test(name)){res.writeHead(404).end();return;}
+  try{const data=await readFile(path.join(prod?path.dirname(root):root,name));res.writeHead(200,{'Content-Type':{'.html':'text/html','.css':'text/css','.js':'application/javascript'}[path.extname(name)]});res.end(data);}
   catch{res.writeHead(404).end();}
 });
 const port=0;
@@ -76,6 +77,23 @@ const port=0;
         await page.getByRole('heading',{name:'2027 auction pool'}).waitFor();
         assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
         await layout();assert.deepEqual(errors,[]);
+        // Production entry point, with no remote requests and a simulated signed-in session.
+        await page.addInitScript(()=>{
+          window.supabase={createClient(url,key){
+            if(!url.includes('vsjundbwlwzibezvgtdh')||!key.startsWith('sb_publishable_'))throw Error('Wrong production configuration');
+            return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',{user:{email:'qa@example.invalid'}});}},
+              async rpc(name){if(name!=='spike_account_state')throw Error('Unexpected prelaunch RPC '+name);
+                return {data:{production:true,dataReady:false,launchOpen:false,canReadLeague:false,teamId:null,isCommissioner:false,teams:[],availableTeams:[]},error:null};}};
+          }};
+        });
+        await page.goto(origin+'/unbenanter/?mode=demo#pool');
+        await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
+        assert.equal(await page.locator('.pool-row').count(),0);
+        assert.equal(await page.locator('#mode-link').isVisible(),false);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'production prelaunch must not overflow');
+        await page.getByRole('link',{name:'Auction pool',exact:true}).click();
+        await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
+        assert.deepEqual(errors,[]);
         await context.close();
         console.log('PASS '+name+' '+width+'px: light/dark, position strip, search, sort, status, keyboard, reset, My Team, cut cancellation, theme persistence');
       }

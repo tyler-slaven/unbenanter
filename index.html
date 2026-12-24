@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Unbenannter fantasy football contract league">
+  <title>Unbenannter · Contract League</title>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; connect-src 'self' https://vsjundbwlwzibezvgtdh.supabase.co https://api.sleeper.app; img-src 'self' https://sleepercdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <link rel="stylesheet" href="prototype/styles.css?v=20261223-position">
+  <script src="prototype/theme.js?v=20261223-reading"></script>
+  <script defer src="production-config.js?v=20261223-prod"></script>
+  <script defer src="prototype/backend.js?v=20261223-prod"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=" crossorigin="anonymous"></script>
+  <script defer src="prototype/auth.js?v=20261223-prod"></script>
+  <script defer src="prototype/auction-import.js?v=20261222-import"></script>
+  <script defer src="prototype/app.js?v=20261223-prod"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <a class="brand" href="#overview" aria-label="Unbenannter home">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span><strong>UNBENANNTER</strong><small>Contract league</small></span>
+      </a>
+      <nav id="nav" class="navigation" aria-label="Main navigation">
+        <a href="#my-team" data-route="my-team"><span class="nav-icon" aria-hidden="true">◎</span><span id="nav-account-label">My team</span></a>
+        <a href="#pool" data-route="pool"><span class="nav-icon" aria-hidden="true">⌕</span>Auction pool</a>
+        <a href="#overview" data-route="overview"><span class="nav-icon" aria-hidden="true">▦</span>League</a>
+        <button id="more-nav" class="more-nav" type="button" aria-expanded="false" aria-controls="nav-extras">More <span aria-hidden="true">⌄</span></button>
+        <div id="nav-extras" class="nav-extras">
+          <a href="#teams" data-route="teams"><span class="nav-icon" aria-hidden="true">▤</span>Teams</a>
+          <a href="#activity" data-route="activity"><span class="nav-icon" aria-hidden="true">≡</span>Activity</a>
+          <a href="#rules" data-route="rules"><span class="nav-icon" aria-hidden="true">≡</span>League rules</a>
+          <a href="#commissioner" data-route="commissioner" id="commissioner-nav" hidden><span class="nav-icon" aria-hidden="true">▣</span>Commissioner</a>
+        </div>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="demo-profile"><span class="team-avatar demo-avatar" id="profile-avatar">U</span><span><strong id="profile-title">League visitor</strong><small id="profile-detail">Sign in</small></span></div>
+        <button id="reset-demo" hidden class="reset-button" type="button">Reset demo</button>
+        <a id="mode-link" hidden class="reset-button" href="?mode=database">Connect to development</a>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">U</span><strong>UNBENANNTER</strong></div>
+        <div class="topbar-context"><span class="phase-dot"></span><span id="phase-label">Prelaunch</span><span class="topbar-separator"></span><span class="demo-label" id="source-label">League prelaunch</span></div>
+        <div class="topbar-actions"><label class="season-select">Season <select id="season" disabled aria-label="View season"><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option></select></label>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><span class="theme-icon" aria-hidden="true">☾</span><span class="theme-label">Dark</span></button>
+        </div>
+      </header>
+      <div id="view" class="content" tabindex="-1"></div>
+      <footer class="footer"><span id="source-footer">Unbenannter contract league</span> · <a id="footer-mode-link" hidden class="table-link" href="?mode=database">Development database</a></footer>
+    </main>
+  </div>
+  <dialog id="cut-dialog" aria-labelledby="dialog-title">
+    <form method="dialog" class="dialog-content">
+      <div class="dialog-heading"><div><p class="eyebrow">CONTRACT DECISION</p><h2 id="dialog-title">Preview cut</h2></div><button value="cancel" aria-label="Close preview" class="icon-button">×</button></div>
+      <div id="cut-preview"></div>
+      <div class="dialog-actions"><button value="cancel" class="button secondary">Cancel</button><button id="confirm-cut" value="confirm" class="button danger">Confirm cut</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
+

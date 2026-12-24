@@ -56,3 +56,7 @@ do $$ begin
 end $$;
 select 'PASS: private review role isolation and all test fixtures rolled back' result;
 SQL
+
+# Run production access gate against isolated fictional fixtures, never hosted development.
+"${psql[@]}" -f ../production/prelaunch.sql
+"${psql[@]}" -f ../production/prelaunch.test.sql
