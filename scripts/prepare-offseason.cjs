@@ -69,6 +69,13 @@ if(fs.existsSync(path.join(dir,benchmarkName+'.json'))){
 const report={league:league.name,auctionPicks:draft.length,totalAuctionDollars:draft.reduce((s,p)=>s+Number(p.metadata.amount),0),assignedContracts:assignments.size,initialMultiYear:multi.size,active:active.length,released,expiredContracts,rentals,validatedTransactionCount:historical.length,newEvents,rosterCount:rosters.length,directoryCount:directory.length,projectedAvailable:uncontracted,teams:audit};
 fs.writeFileSync(path.join(dir,'offseason-reconciliation.json'),JSON.stringify(report,null,2));
 fs.writeFileSync(path.join(dir,'offseason-preview.json'),JSON.stringify(snapshot));
+// Preserve original auction payers separately from current contractual rights.
+// The bootstrap generator consumes this private, reconciled input, not the UI preview.
+const bootstrap={version:1,sourceSyncDate:source.syncDate,transactionsAsOf:fs.statSync(path.join(dir,'sleeper-transactions.json')).mtime.toISOString(),draftRef:String(league.draft_id),teams,directory,events,newEventCount:newEvents.length,
+  awards:contracts.map(c=>({...c,originalTeamId:awards.get(c.playerId).teamId,pickNo:picks.get(c.playerId).pick_no,rookie:assignments.get(c.playerId)?.rookie===true||String(picks.get(c.playerId).metadata.years_exp)==='0'})),
+  expected:audit.map((t,i)=>({teamId:source.publicTeams[i].id,retained:t.retained,salary:Math.round(t.salary*100),dead2027:Math.round(t.dead2027*100),dead2028:Math.round(t.dead2028*100),budget:Math.round(t.budget*100)})),
+  historicalSpend:report.totalAuctionDollars*100,projectedAvailable:report.projectedAvailable};
+fs.writeFileSync(path.join(dir,'production-import-input.json'),JSON.stringify(bootstrap));
 const preview=path.join(dir,'offseason-preview');fs.mkdirSync(preview,{recursive:true});
 for(const f of ['index.html','styles.css','app.js','backend.js','auth.js','auction-import.js','theme.js'])fs.copyFileSync(path.join(root,'prototype',f),path.join(preview,f));
 fs.writeFileSync(path.join(preview,'demo-data.js'),'// PRIVATE read-only review; never publish.\nwindow.demoFixtures='+JSON.stringify(snapshot)+';\n');
