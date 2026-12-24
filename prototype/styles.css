@@ -1,6 +1,7 @@
 /* Light reading surfaces by default; the navy chrome and dark option retain the league identity. */
 :root{
   color-scheme:light;
+  --row-band:#f2f6fb;--year-band:#e8eff7;
   --paper:#f2f5f9;--sidebar:#0c1424;--surface:#fff;--surface-raised:#e6edf5;
   --surface-subtle:#f3f6fa;--control:#fff;--line:#d8e1eb;--line-strong:#a4b5c8;
   --ink:#15243b;--muted:#475c74;--sidebar-muted:#a0b3cf;
@@ -13,6 +14,7 @@
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
+  --row-band:#1e2d43;--year-band:#18283e;
   --paper:#101828;--sidebar:#0c1424;--surface:#19263b;--surface-raised:#22334c;
   --surface-subtle:#152238;--control:#141f31;--line:#293b54;--line-strong:#425873;
   --ink:#f0f5fc;--muted:#aabbd1;--sidebar-muted:#a0b3cf;
@@ -235,3 +237,10 @@ dialog{background:var(--surface)}
 .roster-table .player-meta,.inventory-table .player-meta{font-size:12px}
 @media(max-width:760px){.topbar-actions{gap:5px}.theme-toggle{min-width:44px;min-height:44px;padding:5px}.theme-label{display:none}}
 @media(max-width:450px){.mobile-brand strong{display:none}.topbar-context{min-width:0}.topbar{gap:6px}}
+
+/* Gentle row banding on dense data tables, including stacked mobile rows. */
+:where(.table-wrap,.dialog-table) tbody>tr:nth-child(even):not(.my-team-row){background:var(--row-band)}
+:where(.table-wrap,.dialog-table) tbody>tr:nth-child(even):not(.my-team-row):not(:hover) .row-year{background:var(--year-band)}
+@media(hover:hover){
+  .responsive-table tbody>tr:hover{background:var(--surface-raised)}
+}
