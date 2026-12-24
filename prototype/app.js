@@ -2,6 +2,7 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const production=window.leagueEnvironment?.production===true;
+  const emailEnabled=!production||window.leagueEnvironment?.emailEnabled===true;
   const base = production?{openYear:2027,seasonCapCents:20000,requiredSlots:19,teams:[],directory:[],contracts:[],charges:[],obligations:[],summaries:[],activity:[],seasons:[],demoTeamId:null}:window.demoFixtures;
   const returnKey=production?'unbenannter-prod-return':'unbenannter-return';
   const params=new URLSearchParams(location.search),mode=params.get('mode');
@@ -30,7 +31,7 @@
     if(!code&&!params.has('error')&&!hashParams.has('error'))return '';
     if(code==='signup_disabled')return 'New accounts are currently disabled. Contact the commissioner if you need access.';
     if(code==='bad_oauth_state'||code==='otp_expired')return 'That sign-in link or authorization has expired. Start a new sign-in below.';
-    if(code==='access_denied'||params.get('error')==='access_denied')return 'Sign-in was canceled or denied. Try again, or use email.';
+    if(code==='access_denied'||params.get('error')==='access_denied')return emailEnabled?'Sign-in was canceled or denied. Try again, or use email.':'Sign-in was canceled or denied. Try Discord again.';
     return 'Sign-in could not be completed. Start a new sign-in below, or contact the commissioner.';
   }
   function dismissCallbackError(){
@@ -273,6 +274,7 @@
     if(authStatus==='loading')return onboarding(0,'Welcome to Unbenannter','Your offseason starts here.','<h2>Checking your account</h2><p role="status">One moment while we check your sign-in and franchise access.</p>');
     if(authStatus==='error')return onboarding(0,'Welcome to Unbenannter','Your offseason starts here.',`<h2>Account unavailable</h2>${errorBox}<button class="button" data-auth="refresh">Retry account check</button>${accountEmail?accountLine:''}`);
     if(authStatus==='signed-out'){
+      if(!emailEnabled)return onboarding(0,'Welcome to Unbenannter','See your roster, make contract decisions and prepare for the next auction.',`<h2>Sign in to your league</h2><p>Use your Discord account. Franchise selection opens when the commissioner releases the offseason.</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`);
       const signin= emailSent?`<h2>Check your email</h2><p role="status">Sign-in link sent to <strong>${esc(emailSent)}</strong>. Open the link in this same browser. Check spam if it does not arrive.</p>${errorBox}<div class="onboarding-actions"><button class="button" data-auth="email-resend" ${authBusy?'disabled':''}>Resend sign-in link</button><button type="button" class="button secondary" data-auth="email-change">Use a different email</button></div><button class="text-button" data-auth="email-change">Back to sign-in options</button>`:
         `<h2>Sign in to your league</h2><p>Use Discord or a verified email address. ${production?"Franchise selection opens when the commissioner releases the offseason.":"You will choose your franchise next."}</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><div class="signin-divider"><span>or sign in with email</span></div><form class="onboarding-form" id="email-signin"><label>Email address<input class="search" type="email" name="email" value="${esc(emailInput)}" required autocomplete="email" placeholder="you@example.com"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Send sign-in link</button></form><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`;
       return onboarding(0,'Welcome to Unbenannter','See your roster, make contract decisions and prepare for the next auction.',signin);
@@ -587,6 +589,7 @@
     const form=event.target;if(!['email-signin','claim-form','claim-confirm'].includes(form.id))return;
     event.preventDefault();if(reviewOnly||authBusy)return;
     const fields=new FormData(form);authError='';dismissCallbackError();
+    if(form.id==='email-signin'&&!emailEnabled)return;
     if(form.id==='claim-form'){
       const id=Number(fields.get('team'));
       if(!signedIn||authStatus!=='signed-in'||account?.claim?.status==='pending'||!account?.availableTeams?.includes(id)){authError='This franchise is not available. Refresh access and try again.';render();return;}
