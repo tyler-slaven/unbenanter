@@ -4,13 +4,13 @@ A contract and auction-budget manager for a 12-team dynasty fantasy football lea
 
 ## Production status
 
-The [clean production URL](https://tyler-slaven.github.io/unbenanter/) uses its own free Supabase project, with a closed prelaunch gate and no demo records. Setup, authorization and cutover details: [production runbook](supabase/production/README.md). The 2026 season is not archived and manager access is not open.
+The [clean production URL](https://tyler-slaven.github.io/unbenanter/) uses its own free Supabase project, with real league records loaded privately and a commissioner-controlled launch gate (no demo records). Setup, authorization and cutover details: [production runbook](supabase/production/README.md). 2026 remains active; 2027 projections and future-rights cuts do not wait for season archive.
 
 ## Development status
 
 The approved interface prototype is in [`prototype/`](prototype/). Open `prototype/index.html` in a browser; no installation or build is required. All prototype records are fictional; offline demo changes are temporary simulations.
 
-The hosted development database has a tested [contract-cut proof of concept and public read endpoint](supabase/spikes/). The interface defaults to persistent fictional database records when served over HTTP(S); use `?mode=demo` for the original standalone simulation. No real league records or accounts have been imported. Discord OAuth and verified email links use a pinned Supabase SDK; franchise claims, commissioner approval and authenticated cuts are connected. Discord sign-in, franchise approval and real fictional cuts have passed hosted acceptance testing. Commissioner trade entry and audited reversal of erroneous cuts or trades are implemented and tested against the development ledger. Email delivery acceptance testing remains outstanding. No real data or Sleeper writes are permitted.
+The hosted development database has a tested [contract-cut proof of concept and public read endpoint](supabase/spikes/). The interface defaults to persistent fictional database records when served over HTTP(S); use `?mode=demo` for the original standalone simulation. No real league records or accounts have been imported. Discord OAuth and verified email links use a pinned Supabase SDK; franchise claims, commissioner approval and authenticated cuts are connected. Discord sign-in, franchise approval and real fictional cuts have passed hosted acceptance testing. Commissioner trade entry and audited reversal of erroneous cuts or trades are implemented and tested against the development ledger. Both production sign-in methods passed commissioner acceptance. No real data or Sleeper writes are permitted.
 
 ## Architecture
 

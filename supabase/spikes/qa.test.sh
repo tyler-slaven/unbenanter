@@ -78,5 +78,6 @@ end $$;
 select 'PASS: all original fixtures repeated under production permissions and rolled back' result;
 SQL
 
+"${psql[@]}" -f active-season-cut-preview.sql
 # Rehearse the owner-only season bootstrap using a fictional 228-pick auction.
 node ../production/bootstrap.test.cjs | "${psql[@]}"

@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const uuid=(prefix,n)=>`${prefix}0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 function buildPayload(input,closedAt){
   assert.equal(input.version,1);assert.equal(input.newEventCount,0,'Review all new transactions before importing');
-  assert.ok(input.draftRef&&Number.isFinite(Date.parse(input.sourceSyncDate))&&Number.isFinite(Date.parse(input.transactionsAsOf))&&Number.isFinite(Date.parse(closedAt)));
+  assert.ok(input.draftRef&&Number.isFinite(Date.parse(input.sourceSyncDate))&&Number.isFinite(Date.parse(input.transactionsAsOf))&&(closedAt===null||Number.isFinite(Date.parse(closedAt))));
   const teams=input.teams,players=input.directory,ids=new Set(teams.map(t=>t.id)),directory=new Set(players.map(p=>p.id));
   assert.equal(teams.length,12);assert.equal(ids.size,12);assert.equal(directory.size,players.length);
   for(let i=1;i<=12;i++)assert.ok(ids.has(i));
@@ -53,9 +53,10 @@ function renderBody(payload){
 }
 if(require.main===module){
   const dir=path.resolve(__dirname,'../../private'),input=JSON.parse(fs.readFileSync(path.join(dir,'production-import-input.json'),'utf8'));
-  const stage=process.argv.includes('--stage'),confirmation=process.argv.find(x=>x.startsWith('--confirmed-end='))?.slice(16);
-  if(stage){assert.ok(confirmation&&Number.isFinite(Date.parse(confirmation))&&Date.parse(confirmation)<=Date.now(),'Explicit confirmed season-end timestamp required');assert.ok(Date.parse(input.sourceSyncDate)>=Date.parse(confirmation)&&Date.parse(input.transactionsAsOf)>=Date.parse(input.sourceSyncDate),'Refresh workbook and Sleeper after confirmed season end');}
-  const p=buildPayload(input,stage?confirmation:input.sourceSyncDate),out=path.join(dir,stage?'production-stage.sql':'production-dry-run.sql');
+  const stage=process.argv.includes('--stage'),active=process.argv.includes('--active'),confirmation=process.argv.find(x=>x.startsWith('--confirmed-end='))?.slice(16);
+  if(active)assert.ok(!confirmation,'Active-season import must not specify an end date');
+  if(stage&&!active){assert.ok(confirmation&&Number.isFinite(Date.parse(confirmation))&&Date.parse(confirmation)<=Date.now(),'Explicit confirmed season-end timestamp required');assert.ok(Date.parse(input.sourceSyncDate)>=Date.parse(confirmation)&&Date.parse(input.transactionsAsOf)>=Date.parse(input.sourceSyncDate),'Refresh workbook and Sleeper after confirmed season end');}
+  const p=buildPayload(input,active?null:stage?confirmation:input.sourceSyncDate),out=path.join(dir,'production-'+(active?'active-':'')+(stage?'stage.sql':'dry-run.sql'));
   fs.writeFileSync(out,`begin;\n${renderBody(p)}\n${stage?'commit':'rollback'};\n`);
   console.log(`${stage?'STAGING':'ROLLBACK ONLY'} SQL generated locally: ${out}. No database contacted.`);
 }
