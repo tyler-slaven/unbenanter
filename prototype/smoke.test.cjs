@@ -11,7 +11,7 @@ const sampleSnapshot={
   summaries:[{teamId:1,year:2027,salary:1700,dead:0,total:1700,count:1,space:18300,slots:18,minimum:1800,discretionary:16500,ready:true},{teamId:2,year:2027,salary:0,dead:0,total:0,count:0,space:20000,slots:19,minimum:1900,discretionary:18100,ready:true}],activity:[]
 };
 const testSnapshot=process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2],'utf8')):sampleSnapshot;
-function screen({production=false,emailEnabled=false,mode='',hash='#overview',query='',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,auctionPlan=null,snapshot=testSnapshot,reviewData=null,reviewSnapshot=null,emailError=null,cutPlan=null,cutError=null}={}){
+function screen({production=false,emailEnabled,mode='',hash='#overview',query='',fetchError=false,session=null,account={teamId:null,isCommissioner:false,claim:null,availableTeams:[1]},claimList=[],adminEventList=[],adminPlan=null,seasonPlan=null,auctionPlan=null,snapshot=testSnapshot,reviewData=null,reviewSnapshot=null,emailError=null,cutPlan=null,cutError=null}={}){
   const elements=new Map(),winEvents={},requests=[],rpcCalls=[],authCalls=[];
   const node=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',value:'',events:{},
     addEventListener(name,fn){this.events[name]=fn;},showModal(){this.open=true;}});return elements.get(id);};
@@ -23,8 +23,8 @@ function screen({production=false,emailEnabled=false,mode='',hash='#overview',qu
       async rpc(name,params){rpcCalls.push({name,params});if(name==='spike_offseason_review'&&reviewSnapshot)return {data:reviewSnapshot,error:null};if(name==='spike_account_state')return {data:account,error:null};if(name==='spike_league_snapshot')return {data:snapshot,error:null};if(name==='spike_request_franchise')return {data:{...account,claim:{teamId:params.p_team,status:'pending'}},error:null};if(name==='spike_preview_cut'&&cutPlan)return {data:cutPlan,error:null};if(name==='spike_confirm_cut')return {data:{committed:!cutError},error:cutError?{message:cutError}:null};if(name==='spike_list_franchise_claims')return {data:claimList,error:null};if(name==='spike_admin_events')return {data:adminEventList,error:null};if(name==='spike_preview_admin')return {data:adminPlan,error:null};if(name==='spike_confirm_admin'||name==='spike_confirm_season')return {data:{committed:true},error:null};if(name==='spike_preview_season')return {data:seasonPlan,error:null};if(name==='spike_preview_auction')return {data:auctionPlan,error:null};if(name==='spike_save_terms'||name==='spike_confirm_auction')return {data:{committed:true},error:null};
       return {data:null,error:{message:'Mock rejected unauthorized RPC'}};}};
   }}};
-  if(production)window.leagueEnvironment={production:true,emailEnabled,url:'https://production.example.invalid',key:'sb_publishable_mock',redirectTo:'https://tyler-slaven.github.io/unbenanter/'};
-  else if(emailEnabled)window.leagueEnvironment={emailEnabled:true};
+  if(production)window.leagueEnvironment={production:true,emailEnabled:emailEnabled===true,url:'https://production.example.invalid',key:'sb_publishable_mock',redirectTo:'https://tyler-slaven.github.io/unbenanter/'};
+  else if(typeof emailEnabled==='boolean')window.leagueEnvironment={emailEnabled};
   const context=vm.createContext({window,document:{querySelector:node,querySelectorAll:()=>[]},location,URLSearchParams,structuredClone,
     AbortController,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},crypto:require('node:crypto').webcrypto,
     FormData:class {constructor(form){this.fields=form.fields;}get(key){const v=this.fields[key];return Array.isArray(v)?v[0]??null:v??null;}getAll(key){return this.fields[key]??[];}},
@@ -61,7 +61,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   const approved=screen({production:true,session:prodSession,hash:'#my-team',account:{...lockedAccount,launchOpen:true,dataReady:true,canReadLeague:true,teamId:1},snapshot:{...prodSnapshot,launchOpen:true}});await tick();assert.match(approved.node('#view').innerHTML,/Database Player/);
   const unapproved=screen({production:true,session:prodSession,hash:'#pool',account:{...lockedAccount,dataReady:true,launchOpen:true,availableTeams:[1],teams:sampleSnapshot.teams}});await tick();assert.match(unapproved.node('#view').innerHTML,/Choose your franchise/);assert.equal(unapproved.requests.length,0);assert.deepEqual(unapproved.rpcCalls.map(c=>c.name),['spike_account_state']);
   console.log('PASS: production has no demo fallback or anonymous requests; staged commissioner read-only, wrong environment rejected, signed-out state cleared, approved membership required.');
-  const live=screen();await tick();
+  const live=screen({emailEnabled:false});await tick();
   assert.equal(live.requests.length,1);
   assert.match(live.requests[0].url,/\.supabase\.co\/rest\/v1\/rpc\/spike_league_snapshot$/);
   assert.match(live.requests[0].options.headers.apikey,/^sb_publishable_/);
@@ -80,7 +80,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   live.click({auth:'discord'});await tick();assert.equal(live.authCalls[0].provider,'discord');assert.match(live.authCalls[0].options.redirectTo,/github\.io\/unbenanter\/prototype\/$/);
   live.route('#commissioner');assert.doesNotMatch(live.node('#view').innerHTML,/data-export|data-reset/);
   const session={user:{id:'test',email:'test@example.invalid'}};
-  const invited=screen({hash:'',emailEnabled:true});await tick();assert.match(invited.node('#view').innerHTML,/Sign in to your league/);assert.equal(invited.node('#commissioner-nav').hidden,true);
+  const invited=screen({hash:''});await tick();assert.match(invited.node('#view').innerHTML,/Sign in to your league/);assert.match(invited.node('#view').innerHTML,/Send verification code/);assert.equal(invited.node('#commissioner-nav').hidden,true);
   invited.submit('email-signin',{email:'manager@example.invalid'});await tick();assert.match(invited.node('#view').innerHTML,/Check your email/);assert.match(invited.node('#view').innerHTML,/manager@example.invalid/);assert.match(invited.node('#view').innerHTML,/autocomplete="one-time-code"/);assert.equal(invited.authCalls[0].email,'manager@example.invalid');assert.equal(invited.authCalls[0].options.shouldCreateUser,true);assert.equal(invited.rpcCalls.length,0);
   invited.route('#pool');invited.route('#my-team');assert.match(invited.node('#view').innerHTML,/Check your email/);invited.click({auth:'email-resend'});await tick();assert.equal(invited.authCalls.length,2);invited.click({auth:'email-change'});assert.match(invited.node('#view').innerHTML,/Sign in to your league/);
   invited.submit('email-verify',{code:'012345'});await tick();assert.match(invited.node('#view').innerHTML,/Request a verification code first/);assert.equal(invited.authCalls.length,2);
@@ -90,7 +90,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   const emailFail=screen({hash:'#my-team',emailEnabled:true,emailError:'Email rate limit reached'});await tick();emailFail.submit('email-signin',{email:'manager@example.invalid'});await tick();assert.match(emailFail.node('#view').innerHTML,/Email rate limit reached/);assert.doesNotMatch(emailFail.node('#view').innerHTML,/Check your email/);
   const expired=screen({hash:'#my-team',query:'error=access_denied&error_code=otp_expired'});await tick();assert.match(expired.node('#view').innerHTML,/has expired/);
   for(const production of [false,true]){
-    const missing=screen({production,query:'error=server_error&error_code=unexpected_failure&error_description=Error+getting+user+email+from+external+provider'});await tick();assert.match(missing.node('#view').innerHTML,/Discord did not provide your email address/);assert.match(missing.node('#view').innerHTML,/verified/);assert.doesNotMatch(missing.node('#view').innerHTML,/Send verification code/);
+    const missing=screen({production,emailEnabled:false,query:'error=server_error&error_code=unexpected_failure&error_description=Error+getting+user+email+from+external+provider'});await tick();assert.match(missing.node('#view').innerHTML,/Discord did not provide your email address/);assert.match(missing.node('#view').innerHTML,/verified/);assert.doesNotMatch(missing.node('#view').innerHTML,/Send verification code/);
     const fragment=screen({production,hash:'#error=server_error&error_code=email_address_not_provided'});await tick();assert.match(fragment.node('#view').innerHTML,/Discord did not provide your email address/);
     const unrelated=screen({production,query:'error=server_error&error_code=unexpected_failure&error_description=Other+failure'});await tick();assert.match(unrelated.node('#view').innerHTML,/Sign-in could not be completed/);assert.doesNotMatch(unrelated.node('#view').innerHTML,/Discord did not provide/);
   }

@@ -2,8 +2,8 @@
    No authorization decisions come from client user metadata. */
 (() => {
   // Development-only default; production provides its explicit configuration first.
-  // Keep disabled until the project's SMTP and both OTP templates are verified.
-  window.leagueEnvironment ??= Object.freeze({emailEnabled:false});
+  // Development SMTP and templates configured by commissioner; delivery testing enabled.
+  window.leagueEnvironment ??= Object.freeze({emailEnabled:true});
   const url = window.leagueEnvironment?.url ?? 'https://raserfohfszawcrdbthg.supabase.co';
   const key = window.leagueEnvironment?.key ?? 'sb_publishable_UCGdAfupRNgOEv9CnEfypg_hp36MzRg';
   const redirectTo = window.leagueEnvironment?.redirectTo ?? 'https://tyler-slaven.github.io/unbenanter/prototype/';
