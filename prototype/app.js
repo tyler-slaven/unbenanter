@@ -278,8 +278,8 @@
     if(authStatus==='error')return onboarding(0,'Welcome to Unbenannter','Your offseason starts here.',`<h2>Account unavailable</h2>${errorBox}<button class="button" data-auth="refresh">Retry account check</button>${accountEmail?accountLine:''}`);
     if(authStatus==='signed-out'){
       if(!emailEnabled)return onboarding(0,'Welcome to Unbenannter','See your roster, make contract decisions and prepare for the next auction.',`<h2>Sign in to your league</h2><p>Use a Discord account with a verified email address. ${production?"Franchise selection opens when the commissioner releases the offseason.":"You will choose your test franchise next."}</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`);
-      const signin= emailSent?`<h2>Check your email</h2><p role="status">Sign-in link sent to <strong>${esc(emailSent)}</strong>. Open the link in this same browser. Check spam if it does not arrive.</p>${errorBox}<div class="onboarding-actions"><button class="button" data-auth="email-resend" ${authBusy?'disabled':''}>Resend sign-in link</button><button type="button" class="button secondary" data-auth="email-change">Use a different email</button></div><button class="text-button" data-auth="email-change">Back to sign-in options</button>`:
-        `<h2>Sign in to your league</h2><p>Use Discord or a verified email address. ${production?"Franchise selection opens when the commissioner releases the offseason.":"You will choose your franchise next."}</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><div class="signin-divider"><span>or sign in with email</span></div><form class="onboarding-form" id="email-signin"><label>Email address<input class="search" type="email" name="email" value="${esc(emailInput)}" required autocomplete="email" placeholder="you@example.com"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Send sign-in link</button></form><p class="onboarding-note">On mobile, use Safari or Chrome for sign-in. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`;
+      const signin=emailSent?`<h2>Check your email</h2><p role="status">Enter the six-digit code we sent to <strong>${esc(emailSent)}</strong>.</p>${errorBox}<form class="onboarding-form" id="email-verify"><label>Verification code<input class="search" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" ${authBusy?'disabled':''}></label><button type="submit" class="button" ${authBusy?'disabled':''}>Verify and sign in</button></form><p class="onboarding-note">Check your spam folder if you do not see the email. Wait at least a minute before requesting another code.</p><div class="onboarding-actions"><button type="button" class="button secondary" data-auth="email-resend" ${authBusy?'disabled':''}>Resend code</button><button type="button" class="text-button" data-auth="email-change" ${authBusy?'disabled':''}>Change email or sign-in method</button></div>`:
+        `<h2>Sign in to your league</h2><p>Use Discord or verify your email address. ${production?"Franchise selection opens when the commissioner releases the offseason.":"You will choose your franchise next."}</p>${errorBox}<button type="button" class="button discord-button" data-auth="discord" ${authBusy?'disabled':''}>Continue with Discord</button><div class="signin-divider"><span>or sign in with email</span></div><form class="onboarding-form" id="email-signin"><label>Email address<input class="search" type="email" name="email" value="${esc(emailInput)}" required autocomplete="email" placeholder="you@example.com"></label><button type="submit" class="button secondary" ${authBusy?'disabled':''}>Send verification code</button></form><p class="onboarding-note">No password needed. The commissioner verifies franchise access separately. <a href="#rules">League rules</a></p>`;
       return onboarding(0,'Welcome to Unbenannter','See your roster, make contract decisions and prepare for the next auction.',signin);
     }
     if(production&&!account?.launchOpen){
@@ -583,16 +583,16 @@
     authBusy=true;authError='';dismissCallbackError();if(button)button.disabled=true;
     try{
       if(action==='discord'){await auth.discord();return;}
-      if(action==='email-resend'&&emailSent){await auth.email(emailSent);toast('A new sign-in link was requested.');}
+      if(action==='email-resend'&&emailEnabled&&!signedIn&&emailSent){await auth.email(emailSent);toast('A new verification code was requested.');}
       if(action==='signout'){await auth.signOut();if(production){++loadSequence;data=demoCopy();playerIndex=new Map();obligationIndex=new Map();summaryIndex=new Map();loadState='waiting';}signedIn=false;accountEmail='';account=null;claims=[];adminEvents=[];emailSent='';emailInput='';claimDraft=null;state.cutOutcome=null;authStatus='signed-out';++authSequence;location.hash='my-team';render();}
     }catch(error){authError=error.message||'The account action failed. Try again.';}
     finally{authBusy=false;render();}
   }
   async function accountForm(event){
-    const form=event.target;if(!['email-signin','claim-form','claim-confirm'].includes(form.id))return;
+    const form=event.target;if(!['email-signin','email-verify','claim-form','claim-confirm'].includes(form.id))return;
     event.preventDefault();if(reviewOnly||authBusy)return;
     const fields=new FormData(form);authError='';dismissCallbackError();
-    if(form.id==='email-signin'&&!emailEnabled)return;
+    if(['email-signin','email-verify'].includes(form.id)&&(!emailEnabled||signedIn||authStatus!=='signed-out'))return;
     if(form.id==='claim-form'){
       const id=Number(fields.get('team'));
       if(!signedIn||authStatus!=='signed-in'||account?.claim?.status==='pending'||!account?.availableTeams?.includes(id)){authError='This franchise is not available. Refresh access and try again.';render();return;}
@@ -602,6 +602,9 @@
     try{
       if(form.id==='email-signin'){
         emailInput=String(fields.get('email')||'').trim();await auth.email(emailInput);emailSent=emailInput;
+      }else if(form.id==='email-verify'){
+        if(!emailSent)throw Error('Request a verification code first.');
+        await auth.verifyEmail(emailSent,String(fields.get('code')||'').trim());
       }else{
         if(!signedIn||authStatus!=='signed-in'||account?.teamId||account?.claim?.status==='pending'||!account?.availableTeams?.includes(claimDraft))throw Error('Franchise access changed. Refresh access before requesting a team.');
         account=await auth.rpc('spike_request_franchise',{p_team:claimDraft});if(production)await refreshAccount();claimDraft=null;toast('Franchise request sent for commissioner approval.');
