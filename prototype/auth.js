@@ -1,6 +1,9 @@
 /* One pinned official SDK handles PKCE, callbacks and session refresh.
    No authorization decisions come from client user metadata. */
 (() => {
+  // Development-only default; production provides its explicit configuration first.
+  // Keep disabled until the project's SMTP and both OTP templates are verified.
+  window.leagueEnvironment ??= Object.freeze({emailEnabled:false});
   const url = window.leagueEnvironment?.url ?? 'https://raserfohfszawcrdbthg.supabase.co';
   const key = window.leagueEnvironment?.key ?? 'sb_publishable_UCGdAfupRNgOEv9CnEfypg_hp36MzRg';
   const redirectTo = window.leagueEnvironment?.redirectTo ?? 'https://tyler-slaven.github.io/unbenanter/prototype/';
@@ -30,9 +33,16 @@
   }
   async function email(address) {
     if(window.leagueEnvironment?.emailEnabled!==true)throw Error('Email sign-in is not enabled for this league. Continue with Discord.');
-    sessionStorage.setItem((window.leagueEnvironment?.production?'unbenannter-prod-return':'unbenannter-return'),'my-team');
-    unwrap(await getClient().auth.signInWithOtp({email:address,options:{emailRedirectTo:redirectTo,shouldCreateUser:true}}));
+    unwrap(await getClient().auth.signInWithOtp({email:address,options:{shouldCreateUser:true}}));
+  }
+  async function verifyEmail(address,token) {
+    if(window.leagueEnvironment?.emailEnabled!==true)throw Error('Email sign-in is not enabled for this league. Continue with Discord.');
+    if(!address||!/^\d{6}$/.test(token))throw Error('Enter your six-digit verification code.');
+    try{sessionStorage.setItem((window.leagueEnvironment?.production?'unbenannter-prod-return':'unbenannter-return'),'my-team');}catch(_){/* the SDK still controls session persistence */}
+    const data=unwrap(await getClient().auth.verifyOtp({email:address,token,type:'email'}));
+    if(!data?.session?.user)throw Error('Sign-in did not finish. Request a new code and try again.');
+    // The SDK persists and refreshes this session, exactly as it does for Discord.
   }
   async function signOut(){unwrap(await getClient().auth.signOut({scope:'local'}));}
-  window.leagueAuth={start,discord,email,signOut,rpc};
+  window.leagueAuth={start,discord,email,verifyEmail,signOut,rpc};
 })();

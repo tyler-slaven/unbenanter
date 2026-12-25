@@ -77,16 +77,44 @@ const port=0;
         await page.getByRole('heading',{name:'2027 auction pool'}).waitFor();
         assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
         await layout();assert.deepEqual(errors,[]);
-        // Production entry point, with no remote requests and a simulated signed-in session.
+        // Production entry point, with no remote requests, mocked OTP and session restoration.
         await page.addInitScript(()=>{
-          window.supabase={createClient(url,key){
+          window.supabase={createClient(url,key,options){
             if(!url.includes('vsjundbwlwzibezvgtdh')||!key.startsWith('sb_publishable_'))throw Error('Wrong production configuration');
-            return {auth:{onAuthStateChange(fn){fn('INITIAL_SESSION',{user:{email:'qa@example.invalid'}});}},
+            if(!options.auth.persistSession||!options.auth.autoRefreshToken)throw Error('Session persistence disabled');
+            let listener,targetEmail;
+            const session={user:{email:'qa@example.invalid'}};
+            return {auth:{onAuthStateChange(fn){listener=fn;fn('INITIAL_SESSION',localStorage.getItem('qa-session')==='1'?session:null);},
+              async signInWithOtp({email}){targetEmail=email;return {data:{user:null,session:null},error:null};},
+              async verifyOtp({email,token,type}){
+                if(type!=='email'||email!==targetEmail||token!=='012345')return {data:null,error:{message:'Invalid or expired verification code'}};
+                localStorage.setItem('qa-session','1');listener('SIGNED_IN',session);return {data:{session},error:null};
+              }},
               async rpc(name){if(name!=='spike_account_state')throw Error('Unexpected prelaunch RPC '+name);
                 return {data:{production:true,dataReady:false,launchOpen:false,canReadLeague:false,teamId:null,isCommissioner:false,teams:[],availableTeams:[]},error:null};}};
           }};
         });
         await page.goto(origin+'/unbenanter/?mode=demo#pool');
+        await page.getByRole('button',{name:'Continue with Discord'}).waitFor();
+        assert.equal(await page.getByLabel('Email address').count(),0);
+        // Override the feature flag only in the isolated browser test. No real mail or auth calls.
+        await page.route('**/production-config.js?*',route=>route.fulfill({contentType:'application/javascript',body:`window.leagueEnvironment=Object.freeze({production:true,emailEnabled:true,url:'https://vsjundbwlwzibezvgtdh.supabase.co',key:'sb_publishable_test',redirectTo:'${origin}/unbenanter/'});`}));
+        await page.reload();
+        await page.getByLabel('Email address').fill('qa@example.invalid');
+        await page.getByRole('button',{name:'Send verification code'}).click();
+        const code=page.getByLabel('Verification code');
+        await code.waitFor();
+        assert.equal(await code.getAttribute('inputmode'),'numeric');
+        assert.equal(await code.getAttribute('autocomplete'),'one-time-code');
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'OTP screen must not overflow');
+        await code.fill('999999');
+        await page.getByRole('button',{name:'Verify and sign in'}).click();
+        await page.getByRole('alert').filter({hasText:'Invalid or expired verification code'}).waitFor();
+        await code.fill('012345');
+        await page.getByRole('button',{name:'Verify and sign in'}).click();
+        await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
+        // Mocked SDK restores its session after reload; the actual SDK owns persistent tokens.
+        await page.reload();
         await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
         assert.equal(await page.locator('.pool-row').count(),0);
         assert.equal(await page.locator('#mode-link').isVisible(),false);
@@ -95,7 +123,7 @@ const port=0;
         await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
         assert.deepEqual(errors,[]);
         await context.close();
-        console.log('PASS '+name+' '+width+'px: light/dark, position strip, search, sort, status, keyboard, reset, My Team, cut cancellation, theme persistence');
+        console.log('PASS '+name+' '+width+'px: light/dark, position strip, search, sort, status, keyboard, reset, My Team, cut cancellation, theme persistence, OTP and session restoration');
       }
     }finally{await browser.close();}
   }

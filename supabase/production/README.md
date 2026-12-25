@@ -11,7 +11,26 @@ The base contract-cut schema and read-snapshot, franchise-claims, commissioner-a
 
 ## Authentication configuration
 
-Add the production Discord redirect to the existing Discord application without removing the development redirect: `https://vsjundbwlwzibezvgtdh.supabase.co/auth/v1/callback`. Enable Discord in the production project's Auth settings with the existing client ID and secret. Set production site URL and redirect allowlist to the clean root URL; do not allow localhost or wildcards. Allow signups and require verified accounts. Launch with Discord only; the production client explicitly disables email sign-in. Disable the Email provider in the production Auth dashboard and verify Discord still works. Keep the development email implementation; re-enable production email only after configuring/testing external transactional SMTP. The Supabase default SMTP is not suitable for external users. Auth secrets belong in the dashboard, never the repo.
+Add the production Discord redirect to the existing Discord application without removing the development redirect: `https://vsjundbwlwzibezvgtdh.supabase.co/auth/v1/callback`. Enable Discord in the production project's Auth settings with the existing client ID and secret. Set production site URL and redirect allowlist to the clean root URL; do not allow localhost or wildcards. Allow signups and require verified accounts. Preserve Discord sign-in.
+
+### Passwordless email verification (2026-12-25)
+
+Use a dedicated free league Gmail account, not the commissioner's personal mailbox. The Supabase default mail service only supports authorized project team recipients. Email sign-in remains hidden in both environments until their delivery settings are configured and tested (`emailEnabled` in `prototype/auth.js` for development and `production-config.js` for production). Do not expose an unconfigured email flow.
+
+1. Enable two-step verification on the league Gmail account and create a separate Gmail app password for each Supabase environment. Store the app password only in that project's SMTP configuration; never paste it into chat, source files or GitHub.
+2. In Auth > Email > SMTP Settings enable custom SMTP. Sender email and username: the full league Gmail address; sender name: Unbenannter; host: `smtp.gmail.com`; port: `587` (STARTTLS); password: the app password. Minimum interval: 60 seconds. Keep a conservative email sending limit (30/hour is sufficient for 12 managers).
+3. Enable the Email provider and require email confirmation; keep user signups allowed. Set OTP length to six and expiration to 600 seconds.
+4. Change **both** Confirm sign up and Magic Link/OTP email templates. Subject: `Unbenannter sign-in code`. Body:
+
+   ```html
+   <h2>Sign in to Unbenannter</h2>
+   <p>Your verification code is:</p>
+   <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
+   <p>Enter this code on the league website. If you didn't request it, ignore this email.</p>
+   ```
+
+5. Configure development first, enable its client flag, and test a new recipient outside the Supabase organization, then returning sign-in, invalid/expired codes, resend, reload, and a separate browser profile. Confirm that a verified account still needs commissioner-approved franchise access. If someone signs in with different addresses or creates a duplicate account, reconcile the identity before approving any franchise request.
+6. After development passes, repeat SMTP and provider/template configuration in production and enable its client flag. Verify new and returning email sign-in and persistence behind the closed prelaunch access gate. Do not open the league release gate for an authentication test. Discord must continue to work. Supabase manages persistent and automatically refreshed sessions; signing out, clearing browser storage, private browsing or session revocation can require verification again.
 
 ## Release gates
 
