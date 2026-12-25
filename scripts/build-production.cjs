@@ -9,7 +9,7 @@ html=html.replace(/ - interface prototype| – interface prototype| — interfac
  .replace('src="demo-data.js"','src="production-config.js?v=20261225-otp-prod"')
  .replace(/(src|href)="((?:styles\.css|theme\.js|backend\.js|auth\.js|auction-import\.js|app\.js)[^"]*)"/g,'$1="prototype/$2"')
  .replace('Demo manager','League visitor').replace('id="profile-avatar">D','id="profile-avatar">U').replace('Sample data only','Sign in')
- .replace('Interactive prototype','League prelaunch').replace('2027 offseason','Prelaunch')
+ .replace('Interactive prototype','Sign in').replace('2027 offseason','League access')
  .replace('Demo league data · No accounts, live records, or persistent changes','Unbenannter contract league')
  .replace('id="reset-demo"','id="reset-demo" hidden').replace('id="mode-link"','id="mode-link" hidden').replace('id="footer-mode-link"','id="footer-mode-link" hidden')
  .replace('id="season"','id="season" disabled').replace('Confirm demo cut','Confirm cut');
