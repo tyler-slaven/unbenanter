@@ -30,7 +30,7 @@
     const code=params.get('error_code')||hashParams.get('error_code');
     const description=params.get('error_description')||hashParams.get('error_description')||'';
     if(!code&&!params.has('error')&&!hashParams.has('error'))return '';
-    if(code==='email_address_not_provided'||description.toLowerCase().includes('error getting user email from external provider'))return 'Discord did not provide your email address. In Discord Settings → My Account, check that you have an email address and it is verified. Then start a new Discord sign-in in this same browser.';
+    if(code==='email_address_not_provided'||description.toLowerCase().includes('error getting user email from external provider'))return 'Discord did not provide your email address. In Discord Settings → My Account, check that you have an email address and it is verified. Then start a new Discord sign-in in this same browser.'+(emailEnabled?' Alternatively, sign in using your email address below.':'');
     if(code==='email_provider_disabled')return 'Email sign-in is not available yet. Continue with Discord instead.';
     if(code==='signup_disabled')return 'New accounts are currently disabled. Contact the commissioner if you need access.';
     if(code==='bad_oauth_state'||code==='otp_expired')return 'That sign-in link or authorization has expired. Start a new sign-in below and complete it in the same browser tab.';
