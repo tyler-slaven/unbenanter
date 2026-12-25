@@ -10,9 +10,9 @@ begin
     or exists(select 1 from ledger_spike.membership) or (select count(*) from ledger_spike.commissioner)<>1
     then raise exception 'Bootstrap requires empty, closed production ledger and exactly one commissioner'; end if;
   insert into ledger_spike.season(year,cap_cents,required_slots,phase,closed_at,auction_source_ref) values
-    (2026,20000,19,'closed',(f->>'closedAt')::timestamptz,f->>'draftRef'),
-    (2027,20000,19,'offseason_open',null,null),(2028,20000,19,'planned',null,null),(2029,20000,19,'planned',null,null);
-  insert into ledger_spike.league_state(working_year,latest_committed_year) values(2027,2026);
+    (2026,20000,19,case when f->>'closedAt' is null then 'active' else 'closed' end,(f->>'closedAt')::timestamptz,f->>'draftRef'),
+    (2027,20000,19,case when f->>'closedAt' is null then 'planned' else 'offseason_open' end,null,null),(2028,20000,19,'planned',null,null),(2029,20000,19,'planned',null,null);
+  insert into ledger_spike.league_state(working_year,latest_committed_year) values(case when f->>'closedAt' is null then 2026 else 2027 end,2026);
   insert into ledger_spike.team(id,name,initials,color)
     select id,name,initials,color from jsonb_to_recordset(f->'teams') x(id integer,name text,initials text,color text);
   insert into ledger_spike.team_season(team_id,year,sleeper_roster_id) select id,2026,id from ledger_spike.team;
@@ -27,7 +27,9 @@ begin
   insert into ledger_spike.cap_obligation(contract_id,player_id,year,paying_team_id,kind,cents,committed_at,last_event_id)
     select contract_id,player_id,year,paying_team_id,kind,cents,committed_at,last_event_id
     from jsonb_to_recordset(f->'obligations') x(contract_id uuid,player_id text,year integer,paying_team_id integer,kind text,cents integer,committed_at timestamptz,last_event_id uuid);
-  update ledger_spike.season set closed_snapshot=ledger_spike.close_snapshot(2026) where year=2026;
+  if f->>'closedAt' is not null then
+    update ledger_spike.season set closed_snapshot=ledger_spike.close_snapshot(2026) where year=2026;
+  end if;
   s:=ledger_spike.read_snapshot();
   if (select count(*) from ledger_spike.team)<>12 or (select count(*) from ledger_spike.contract)<>228
     or (select count(*) from ledger_spike.cap_obligation where year=2026 and kind='salary' and committed_at is not null)<>228
