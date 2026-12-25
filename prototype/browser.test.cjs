@@ -94,12 +94,20 @@ const port=0;
                 return {data:{production:true,dataReady:false,launchOpen:false,canReadLeague:false,teamId:null,isCommissioner:false,teams:[],availableTeams:[]},error:null};}};
           }};
         });
-        await page.goto(origin+'/unbenanter/?mode=demo#pool');
+        // Simulate the disabled fallback without changing the deployed configuration.
+        const configPattern='**/production-config.js?*';
+        const disabledConfig=route=>route.fulfill({contentType:'application/javascript',body:`window.leagueEnvironment=Object.freeze({production:true,emailEnabled:false,url:'https://vsjundbwlwzibezvgtdh.supabase.co',key:'sb_publishable_test',redirectTo:'${origin}/unbenanter/'});`});
+        await page.route(configPattern,disabledConfig);
+        const missingEmailUrl=origin+'/unbenanter/?mode=demo&error=server_error&error_code=email_address_not_provided#pool';
+        await page.goto(missingEmailUrl);
         await page.getByRole('button',{name:'Continue with Discord'}).waitFor();
         assert.equal(await page.getByLabel('Email address').count(),0);
-        // Override the feature flag only in the isolated browser test. No real mail or auth calls.
-        await page.route('**/production-config.js?*',route=>route.fulfill({contentType:'application/javascript',body:`window.leagueEnvironment=Object.freeze({production:true,emailEnabled:true,url:'https://vsjundbwlwzibezvgtdh.supabase.co',key:'sb_publishable_test',redirectTo:'${origin}/unbenanter/'});`}));
+        assert.match(await page.getByRole('alert').innerText(),/Discord did not provide your email address/);
+        assert.doesNotMatch(await page.getByRole('alert').innerText(),/Alternatively, sign in using your email/);
+        // Use the actual production config for the enabled flow; SDK calls remain mocked.
+        await page.unroute(configPattern,disabledConfig);
         await page.reload();
+        await page.getByRole('alert').filter({hasText:'Alternatively, sign in using your email address below'}).waitFor();
         await page.getByLabel('Email address').fill('qa@example.invalid');
         await page.getByRole('button',{name:'Send verification code'}).click();
         const code=page.getByLabel('Verification code');
