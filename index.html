@@ -7,14 +7,14 @@
   <title>Unbenannter · Contract League</title>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; connect-src 'self' https://vsjundbwlwzibezvgtdh.supabase.co https://api.sleeper.app; img-src 'self' https://sleepercdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <link rel="stylesheet" href="prototype/styles.css?v=20261223-position">
+  <link rel="stylesheet" href="prototype/styles.css?v=20261227-dense">
   <script src="prototype/theme.js?v=20261223-reading"></script>
   <script defer src="production-config.js?v=20261225-otp-prod"></script>
   <script defer src="prototype/backend.js?v=20261223-release"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=" crossorigin="anonymous"></script>
   <script defer src="prototype/auth.js?v=20261225-otp-dev"></script>
   <script defer src="prototype/auction-import.js?v=20261222-import"></script>
-  <script defer src="prototype/app.js?v=20261227-discord"></script>
+  <script defer src="prototype/app.js?v=20261227-dense"></script>
 </head>
 <body>
   <div class="shell">
@@ -24,14 +24,14 @@
         <span><strong>UNBENANNTER</strong><small>Contract league</small></span>
       </a>
       <nav id="nav" class="navigation" aria-label="Main navigation">
-        <a href="#my-team" data-route="my-team"><span class="nav-icon" aria-hidden="true">◎</span><span id="nav-account-label">My team</span></a>
-        <a href="#pool" data-route="pool"><span class="nav-icon" aria-hidden="true">⌕</span>Auction pool</a>
-        <a href="#overview" data-route="overview"><span class="nav-icon" aria-hidden="true">▦</span>League</a>
+        <a href="#my-team" data-route="my-team"><span class="nav-icon" aria-hidden="true">◎</span><span id="nav-account-label">My Team</span></a>
+        <a href="#pool" data-route="pool"><span class="nav-icon" aria-hidden="true">⌕</span>Auction Pool</a>
+        <a href="#overview" data-route="overview"><span class="nav-icon" aria-hidden="true">▦</span>League Overview</a>
         <button id="more-nav" class="more-nav" type="button" aria-expanded="false" aria-controls="nav-extras">More <span aria-hidden="true">⌄</span></button>
         <div id="nav-extras" class="nav-extras">
-          <a href="#teams" data-route="teams"><span class="nav-icon" aria-hidden="true">▤</span>Teams</a>
+          <a href="#teams" data-route="teams"><span class="nav-icon" aria-hidden="true">▤</span>All Teams</a>
           <a href="#activity" data-route="activity"><span class="nav-icon" aria-hidden="true">≡</span>Activity</a>
-          <a href="#rules" data-route="rules"><span class="nav-icon" aria-hidden="true">≡</span>League rules</a>
+          <a href="#rules" data-route="rules"><span class="nav-icon" aria-hidden="true">≡</span>Rules</a>
           <a href="#commissioner" data-route="commissioner" id="commissioner-nav" hidden><span class="nav-icon" aria-hidden="true">▣</span>Commissioner</a>
         </div>
       </nav>

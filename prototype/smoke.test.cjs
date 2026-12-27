@@ -222,6 +222,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   assert.equal((hosted.node('#view').innerHTML.match(/data-pool-position=/g)||[]).length,7);
   hosted.click({poolPosition:'WR'});assert.match(hosted.node('#pool-results').innerHTML,/Waiver Rental/);assert.doesNotMatch(hosted.node('#pool-results').innerHTML,/Expired One Year/);
   hosted.click({poolPosition:'TE'});assert.match(hosted.node('#pool-results').innerHTML,/No players match/);
+   hosted.search('Expired One Year');assert.match(hosted.node('#pool-results').innerHTML,/1 match outside your current filters/);assert.match(hosted.node('#pool-results').innerHTML,/Show all matches/);hosted.click({},['data-pool-broaden']);assert.match(hosted.node('#pool-results').innerHTML,/Expired One Year/);hosted.click({},['data-pool-reset']);
   hosted.click({poolPosition:'all'});assert.match(hosted.node('#pool-results').innerHTML,/Expired One Year/);
   hosted.click({poolPosition:'WR'});hosted.click({},['data-pool-reset']);assert.match(hosted.node('#view').innerHTML,/data-pool-position="all" aria-pressed="true"/);
   assert.match(hosted.node('#view').innerHTML,/Awaiting 2027 values/);

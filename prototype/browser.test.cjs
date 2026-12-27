@@ -23,7 +23,7 @@ const port=0;
     const browser=await engines[name].launch({headless:true});
     try{
       for(const width of [1280,390,320]){
-        const context=await browser.newContext({viewport:{width,height:900}});
+        const context=await browser.newContext({viewport:{width,height:width<=900?667:900}});
         const page=await context.newPage();
         const errors=[];
         page.on('pageerror',e=>errors.push(e.message));
@@ -42,6 +42,8 @@ const port=0;
           assert.ok(dimensions.boxes.every(b=>Math.abs(b[1]-dimensions.boxes[0][1])<1&&b[2]>=24&&b[3]>=36),'all positions on one row with usable targets');
         };
         await selected(all);const initial=await rows.count();assert.ok(initial>0);
+        const firstRow=await rows.first().boundingBox();assert.ok(firstRow&&firstRow.y+firstRow.height<(width<=900?600:900),'show a complete player row before scrolling');
+        if(width<=900){const navigation=await page.locator('.sidebar').boundingBox();assert.ok(navigation&&navigation.y+navigation.height>=665,'mobile navigation stays at bottom');assert.ok(firstRow.height<=100,'compact mobile player row');}
         for(const theme of ['light','dark']){
           if(theme==='dark')await page.getByRole('button',{name:'Switch to dark mode'}).click();
           assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
@@ -54,6 +56,8 @@ const port=0;
           await wr.focus();await wr.press('Space');await selected(wr);
           assert.equal(await rows.count(),0);
           assert.match(await page.locator('#pool-results').innerText(),/No players match/);
+          await page.getByRole('button',{name:'Show all matches'}).click();
+          await selected(all);assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/Ashton Carter/);
           await page.getByRole('button',{name:'Clear filters'}).click();
           await selected(all);assert.equal(await rows.count(),initial);
           await group.getByRole('button',{name:'K',exact:true}).click();await selected(group.getByRole('button',{name:'K',exact:true}));
@@ -64,14 +68,34 @@ const port=0;
           await page.getByRole('button',{name:'Clear filters'}).click();
           await selected(all);
         }
+        // Larger inventory: append more rows without pagination, then switch
+        // position while scrolled deep in the list. The controls stay visible.
+        await page.getByRole('group',{name:'Availability'}).getByRole('button',{name:/^All\b/}).click();
+        assert.equal(await rows.count(),50);
+        await page.getByRole('button',{name:'Load 50 more'}).click();assert.equal(await rows.count(),100);
+        assert.match(await page.locator('.pagination-info').innerText(),/Showing 100 of/);
+        await rows.nth(30).scrollIntoViewIfNeeded();
+        const sticky=await page.locator('.pool-sticky').boundingBox();
+        assert.ok(sticky&&sticky.y>=-1&&sticky.y<=70,'search and position controls remain sticky after scrolling');
+        await wr.click();await selected(wr);
+        const topResult=await rows.first().boundingBox();assert.ok(topResult&&topResult.y>=-1&&topResult.y<(width<=900?600:900),'position change returns to the start of results');
+        await page.getByRole('button',{name:'Clear filters'}).click();
         // Check core routes, dialog opening/cancellation and theme persistence.
-        await page.getByRole('link',{name:'My team',exact:true}).click();
+        await page.getByRole('link',{name:'My Team',exact:true}).click();
         await page.locator('.roster-table').waitFor();
+        assert.equal(await page.getByRole('combobox',{name:'Sort contracts'}).inputValue(),'position');
+        const pos=await page.locator('.roster-table .position-pill').allTextContents(),rank=['QB','RB','WR','TE','K','DEF'];
+        assert.ok(pos.every((p,i)=>i===0||rank.indexOf(p)>=rank.indexOf(pos[i-1])),'roster sorted by position');
+        assert.equal(await page.locator('.roster-table .contract-year').count(),0);
+        const forecast=page.locator('.cap-forecast');assert.equal(await forecast.getAttribute('open'),null);
+        await forecast.locator('summary').click();assert.ok(await forecast.locator('.forecast-table').isVisible());
+        await forecast.locator('summary').click();
+        if(width<=900){const row=await page.locator('.contract-row').first().boundingBox();assert.ok(row&&row.height<=108,'compact manager roster row');}
         await page.locator('[data-cut]').first().click();
         await page.locator('#cut-dialog[open]').waitFor();
         await page.getByRole('button',{name:'Cancel',exact:true}).click();
         assert.equal(await page.locator('#cut-dialog[open]').count(),0);
-        await page.getByRole('link',{name:'Auction pool',exact:true}).click();
+        await page.getByRole('link',{name:'Auction Pool',exact:true}).click();
         await page.getByRole('heading',{name:'2027 auction pool'}).waitFor();
         await page.reload();
         await page.getByRole('heading',{name:'2027 auction pool'}).waitFor();
@@ -127,7 +151,7 @@ const port=0;
         assert.equal(await page.locator('.pool-row').count(),0);
         assert.equal(await page.locator('#mode-link').isVisible(),false);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'production prelaunch must not overflow');
-        await page.getByRole('link',{name:'Auction pool',exact:true}).click();
+        await page.getByRole('link',{name:'Auction Pool',exact:true}).click();
         await page.getByRole('heading',{name:'Prelaunch access'}).waitFor();
         assert.deepEqual(errors,[]);
         await context.close();
