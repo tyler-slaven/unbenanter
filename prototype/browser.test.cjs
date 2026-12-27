@@ -34,6 +34,9 @@ const port=0;
         assert.equal(await group.getByRole('button').count(),7);
         const all=group.getByRole('button',{name:'All positions'}),rb=group.getByRole('button',{name:'RB',exact:true}),wr=group.getByRole('button',{name:'WR',exact:true});
         const rows=page.locator('#pool-results tbody tr.pool-row');
+        const chooseStatus=async status=>width<=900?page.getByRole('combobox',{name:'Availability',exact:true}).selectOption(status):page.locator('[data-pool-status="'+status+'"]').click();
+        const sort=page.getByRole('combobox',{name:'Sort players'});
+
         const selected=async(button)=>{assert.equal(await button.getAttribute('aria-pressed'),'true');assert.equal(await group.locator('[aria-pressed=true]').count(),1)};
         const layout=async()=>{
           const dimensions=await group.evaluate(g=>({width:g.getBoundingClientRect().width,scroll:g.scrollWidth,client:g.clientWidth,boxes:[...g.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth}));
@@ -65,13 +68,37 @@ const port=0;
           await group.getByRole('button',{name:'DEF',exact:true}).click();await selected(group.getByRole('button',{name:'DEF',exact:true}));
           await all.click();await selected(all);
           await page.getByRole('combobox',{name:'Sort players'}).selectOption('name');
-          await page.getByRole('button',{name:/Retained/}).click();assert.ok(await rows.count()>0);
+          await chooseStatus('retained');assert.ok(await rows.count()>0);
           await page.getByRole('button',{name:'Clear filters'}).click();
           await selected(all);
         }
+        // Historical production has a sortable value, games and a missing-data state.
+        assert.ok(await rows.locator('.pool-ppg').count()>0);
+        await sort.selectOption('ppg');
+        const ppgValues=await rows.locator('.pool-ppg').allTextContents();
+        const numeric=ppgValues.filter(v=>Number.isFinite(Number(v))).map(Number);
+        assert.ok(numeric.length>1&&numeric.every((v,i)=>!i||v<=numeric[i-1]));
+        await sort.selectOption('ppg-asc');
+        const ascending=(await rows.locator('.pool-ppg').allTextContents()).filter(v=>Number.isFinite(Number(v))).map(Number);
+        assert.ok(ascending.every((v,i)=>!i||v>=ascending[i-1]));
+        if(width>900){
+          await page.getByRole('button',{name:'Sort by 2026 PPG',exact:true}).click();
+          assert.equal(await sort.inputValue(),'ppg');
+          assert.equal(await page.getByRole('columnheader').filter({has:page.getByRole('button',{name:'Sort by 2026 PPG',exact:true})}).getAttribute('aria-sort'),'descending');
+        }else{
+          assert.ok(await rows.first().locator('.pool-mobile-production').isVisible());
+          const toolbar=await page.locator('.pool-sticky').boundingBox();assert.ok(toolbar&&toolbar.height<180,'compact mobile filters');
+        }
+        await page.getByRole('checkbox',{name:'NFL teams'}).check();
+        assert.ok(await rows.count()>0&&await rows.count()<initial);
+        await page.getByRole('searchbox',{name:'Search players'}).fill('Ashton Carter');
+        assert.equal(await rows.count(),0);
+        await page.getByRole('button',{name:'Show all matches'}).click();
+        assert.equal(await rows.count(),1);
+        await page.getByRole('button',{name:'Clear filters'}).click();
         // Larger inventory: append more rows without pagination, then switch
         // position while scrolled deep in the list. The controls stay visible.
-        await page.getByRole('group',{name:'Availability'}).getByRole('button',{name:/^All\b/}).click();
+        await chooseStatus('all');
         assert.equal(await rows.count(),50);
         await page.getByRole('button',{name:'Load 50 more'}).click();assert.equal(await rows.count(),100);
         assert.match(await page.locator('.pagination-info').innerText(),/Showing 100 of/);
@@ -87,6 +114,7 @@ const port=0;
         await page.getByRole('combobox',{name:'View season'}).selectOption('2028');
         await page.getByRole('searchbox',{name:'Search players'}).fill('Ashton Carter');
         assert.equal(await rows.first().locator('.player-age').innerText(),'Age 25');
+        assert.equal(await rows.locator('.pool-ppg').count(),0,'previous-season stats must not carry into subsequent seasons');
         await page.getByRole('combobox',{name:'View season'}).selectOption('2027');
         await page.getByRole('button',{name:'Clear filters'}).click();
         // Check core routes, dialog opening/cancellation and theme persistence.
@@ -94,9 +122,15 @@ const port=0;
         await page.locator('.roster-table').waitFor();
         assert.ok(await page.locator('.roster-table .player-age').count()>0,'roster shows player ages');
         assert.equal(await page.getByRole('combobox',{name:'Sort contracts'}).inputValue(),'position');
-        const pos=await page.locator('.roster-table .position-pill').allTextContents(),rank=['QB','RB','WR','TE','K','DEF'];
+        const pos=await page.locator('.roster-table .contract-row .position-pill').allTextContents(),rank=['QB','RB','WR','TE','K','DEF'];
         assert.ok(pos.every((p,i)=>i===0||rank.indexOf(p)>=rank.indexOf(pos[i-1])),'roster sorted by position');
         assert.equal(await page.locator('.roster-table .contract-year').count(),0);
+        const groups=page.locator('.roster-group');
+        assert.equal(await groups.count(),new Set(pos).size);
+        assert.match(await groups.first().innerText(),/player.*\$/);
+        await page.getByRole('combobox',{name:'Sort contracts'}).selectOption('salary');
+        assert.equal(await groups.count(),0);
+        await page.getByRole('combobox',{name:'Sort contracts'}).selectOption('position');
         const forecast=page.locator('.cap-forecast');assert.equal(await forecast.getAttribute('open'),null);
         await forecast.locator('summary').click();assert.ok(await forecast.locator('.forecast-table').isVisible());
         await forecast.locator('summary').click();

@@ -61,6 +61,7 @@ SQL
 # Run production access gate against isolated fictional fixtures, never hosted development.
 "${psql[@]}" -f ../production/prelaunch.sql
 "${psql[@]}" -f ../production/player-birthdates.sql
+"${psql[@]}" -f ../production/season-production.sql
 "${psql[@]}" -f ../production/prelaunch.test.sql
 
 # Install and grant the reviewed production command wrappers only in isolated CI.

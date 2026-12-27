@@ -45,12 +45,13 @@
   ];
   for(let i=0;i<free.length;i++) {
     const [name,position]=free[i], id=`p${++next}`;
-    directory.push({id,name,position,birthDate:i===0?'2002-09-02':i===free.length-1?null:`${2004-i%11}-${i%2?'03':'10'}-15`});
+    directory.push({id,name,position,nflTeam:i%4===0?'':i%2?'ATL':'DET',birthDate:i===0?'2002-09-02':i===free.length-1?null:`${2004-i%11}-${i%2?'03':'10'}-15`});
     // Some players were on one-year deals; the rest have no contractual acquisition.
     if(i<8) contracts.push({id:`c${next}`,playerId:id,teamId:(i%12)+1,startYear:2026,endYear:2026,salaryCents:(i+1)*100,optionYear:null,releaseYear:null});
   }
   window.demoFixtures = {
     teams, directory, contracts, charges,
+    previousSeasonStats:{source:'Demo',season:2026,scoring:'HALF',asOf:'2026-12-27',seasonComplete:false,players:Object.fromEntries(directory.filter((p,i)=>i%5!==0).map((p,i)=>[p.id,[1+i%15,12+i*1.5]]))},
     activity:[
       {date:'2027-01-12',teamId:9,player:'Prior release',action:'Cut',detail:'Future obligations released; dead cap recorded'},
       {date:'2027-01-10',teamId:5,player:'Prior release',action:'Cut',detail:'Future obligations released; dead cap recorded'},

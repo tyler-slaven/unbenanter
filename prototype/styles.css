@@ -409,3 +409,47 @@ dialog{background:var(--surface)}
   .roster-table .player-name,.inventory-table .player-name{font-size:12px}
   .inventory-table .pool-row .pool-availability,.inventory-table .pool-row .pool-owner{padding-left:37px!important}
 }
+
+/* Football production and compact roster construction. */
+.pool-search-tools{display:flex;align-items:center;gap:10px;min-width:0}
+.pool-search-tools .pool-search-label{flex:1;min-width:0}
+.pool-search-tools .search{width:100%;min-width:0}
+.pool-nfl-filter{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex-shrink:0;min-height:40px;font-size:12px;font-weight:650;color:var(--muted);cursor:pointer}
+.pool-nfl-filter input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.pool-status-label,.pool-mobile-production{display:none}
+.pool-sort-label .select{min-width:145px}
+.inventory-table .pool-ppg,.inventory-table .pool-games{font-variant-numeric:tabular-nums}
+.inventory-table th .sort{min-height:26px}
+.roster-table tbody .roster-group{background:var(--surface-subtle)}
+.roster-table .roster-group th{background:var(--surface-subtle);color:var(--muted);text-align:left;padding:6px 15px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;white-space:normal}
+.roster-group th .position-pill{display:inline-block;margin-right:10px;min-width:30px;font-size:12px;font-weight:800}
+.overview-heading{margin-bottom:12px}
+.overview-heading h1{font-size:26px;letter-spacing:-.7px}
+.overview-metrics{gap:8px;margin-bottom:14px}
+.overview-metrics .metric{padding:10px 12px;border-radius:9px;box-shadow:none;border-top:1px solid var(--line)}
+.overview-metrics .metric-value{font-size:24px;margin:4px 0 3px;letter-spacing:-.6px}
+.overview-cap{border-radius:10px;box-shadow:none}
+.overview-cap .section-heading{padding:10px 15px}
+.overview-cap td{padding-top:7px;padding-bottom:7px}
+@media(max-width:900px){
+  .pool-search-tools{gap:7px}
+  .pool-nfl-filter{min-height:44px;font-size:11px}
+  .pool-card .pool-refinements{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .pool-card .pool-status-tabs{display:none}
+  .pool-status-label{display:block;min-width:0}
+  .pool-status-label .select,.pool-sort-label .select{width:100%;min-width:0;min-height:42px;font-size:14px;padding:6px 8px}
+  .pool-sort-label{width:100%}
+  .inventory-table .pool-ppg,.inventory-table .pool-games{display:none!important}
+  .pool-mobile-production{display:block;margin:2px 0 0 40px;color:var(--muted);font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .responsive-table tbody .roster-group{display:block;padding:0;background:var(--surface-subtle)}
+  .responsive-table tbody .roster-group th{display:block;padding:5px 10px;width:100%}
+  .overview-heading h1{font-size:23px}
+  .overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .overview-metrics .metric{padding:8px 10px}
+  .overview-metrics .metric-value{font-size:21px}
+}
+@media(max-width:370px){
+  .pool-mobile-production{margin-left:37px}
+  .pool-nfl-filter{font-size:10px;gap:4px}
+  .pool-search-tools .search{padding-left:8px;padding-right:8px;font-size:13px}
+}
