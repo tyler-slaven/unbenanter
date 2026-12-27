@@ -52,6 +52,12 @@ assert.equal(futureContracts.length,active.length+released);
 assert.ok(futureContracts.every(c=>assignments.get(c.playerId)?.term>1),'No expired/waiver rentals in future rights ledger');
 assert.ok(charges.every(c=>futureContracts.some(f=>c.id.startsWith(f.id+'-'))),'No dead cap on rentals or one-year deals');
 const snapshot={teams,directory,contracts:futureContracts,charges,activity:activity.reverse().map(a=>({...a,date:a.date.slice(0,10)})),seasonCapCents:20000,requiredSlots:19,openYear:2027,demoTeamId:4,reviewOnly:true,sourceDate:fs.statSync(path.join(dir,'sleeper-transactions.json')).mtime.toISOString().slice(0,10),seasons:[2027,2028,2029].map(year=>({year,phase:year===2027?'offseason_open':'planned',capCents:20000,requiredSlots:19}))};
+// Optional, read-only historical production from private verified export.
+const statsName='fantasypros-season-stats-2026';
+if(fs.existsSync(path.join(dir,statsName+'.json'))){
+  const stats=read(statsName);
+  if(stats.source==='FantasyPros'&&stats.season===2026&&stats.scoring==='HALF'&&stats.players) snapshot.seasonStats={2026:stats};
+}
 // Optional, separately verified FantasyPros export remains private.
 const benchmarkName='fantasypros-auction-values-2027';
 if(fs.existsSync(path.join(dir,benchmarkName+'.json'))){
