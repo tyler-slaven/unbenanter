@@ -5,7 +5,7 @@ const awards=Array.from({length:228},(_,i)=>({playerId:`p${i+1}`,originalTeamId:
 Object.assign(awards[0],{teamId:2,endYear:2028,rookie:true,optionYear:2029});
 Object.assign(awards[1],{teamId:3,endYear:2028,releaseYear:2027});
 const events=[{id:'p1',from:1,to:2,action:'TRADE',transactionId:'t1',date},{id:'p2',from:1,to:3,action:'TRADE',transactionId:'t2',date},{id:'p2',from:3,to:null,action:'DROP',transactionId:'t3',date}];
-const directory=[...awards.map(a=>({id:a.playerId,name:a.playerId,position:'QB',headshot:false,priorBidCents:a.salaryCents})),{id:'rental',name:'Rental',position:'RB',headshot:false,priorStatus:'2026 rental'}];
+const directory=[...awards.map(a=>({id:a.playerId,name:a.playerId,position:'QB',headshot:false,priorBidCents:a.salaryCents,birthDate:a.playerId==='p1'?'2002-09-02':null})),{id:'rental',name:'Rental',position:'RB',headshot:false,priorStatus:'2026 rental'}];
 const expected=teams.map(t=>({teamId:t.id,retained:t.id===2?1:0,salary:t.id===2?1000:0,dead2027:t.id===3?500:0,dead2028:t.id===3?250:0,budget:t.id===2?19000:t.id===3?19500:20000}));
 const input={version:1,sourceSyncDate:date,transactionsAsOf:date,draftRef:'fixture-draft',teams,directory,awards,events,expected,newEventCount:0,historicalSpend:228000,projectedAvailable:228};
 const payload=buildPayload(input,date);
@@ -31,6 +31,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','92000000-0000-4000-8000-000000000001',true);
 do $$ declare s jsonb:=public.spike_league_snapshot(); begin
   if s->>'openYear' <> '2027' or s->>'launchOpen'<>'false' or jsonb_array_length(s->'directory')<>229 then raise exception 'FAIL commissioner preview'; end if;
+  if not exists(select 1 from jsonb_array_elements(s->'directory') p where p->>'id'='p1' and p->>'birthDate'='2002-09-02') then raise exception 'FAIL bootstrap age metadata'; end if;
 end $$;
 reset role;
 rollback;
