@@ -15,7 +15,7 @@ The hosted development database has a tested [contract-cut proof of concept and 
 ## Architecture
 
 - GitHub Pages: static frontend, with no always-running application server.
-- Supabase: PostgreSQL ledger, authentication, row-level security and atomic database commands. Managers may sign in with Discord or verified email and request a franchise; the commissioner approves the account-to-franchise mapping. Email delivery must be configured before inviting managers.
+- Supabase: PostgreSQL ledger, authentication, row-level security and atomic database commands. Managers may sign in with Discord (including phone-only Discord accounts) or verified email and request a franchise; the commissioner approves the account-to-franchise mapping. Email delivery must be configured before inviting managers.
 - Sleeper: read-only data source, reconciled by the commissioner; the contract ledger is authoritative for future contractual rights and auction accounting.
 - Keep contract rights separate from season-specific cap obligations. A locked charge never moves or changes through an ordinary cut or trade.
 - Store money as integer cents. Before the auction, every team must have at least $1 per vacant roster slot.
