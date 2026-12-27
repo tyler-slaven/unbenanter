@@ -56,3 +56,7 @@ Free Supabase projects may pause with inactivity; monitor availability and resto
 
 
 After launch, the website is authoritative for contract rights. Do **not** rerun the bootstrap or overwrite manager cuts with a workbook/Sleeper refresh. Record any subsequent contract-relevant Sleeper trades or releases through the commissioner controls. Closing the completed season is an archival operation only; it carries the existing future obligations into the next offseason without recalculating paid salaries or requiring a second import. Apply `supabase/spikes/active-season-cut-preview.sql` to display the next auction budget during a paid active season.
+
+### Player birth dates
+
+Apply `player-birthdates.sql` after `prelaunch.sql` (and before a fresh bootstrap, if provisioning from scratch). It adds nullable birth-date metadata to the private player catalog and includes it only in the existing gated snapshot. Existing permissions and financial records are unchanged. To backfill an already provisioned catalog, generate owner-only SQL with `node scripts/player-birthdates.cjs` using the saved Sleeper player catalog and reconciled private directory. Inspect source and matched ID counts before running; only existing exact IDs are updated. Do not rerun the season bootstrap on a live league. New reconciled imports include optional DOBs from Sleeper; team defense and missing dates stay blank.
