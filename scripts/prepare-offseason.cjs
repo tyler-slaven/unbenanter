@@ -1,6 +1,7 @@
 // Build a LOCAL read-only 2027 projection from commissioner records and Sleeper.
 // No database or Sleeper writes. Inputs and generated preview stay under /private.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {birthDate}=require('./player-birthdates.cjs');
 const root=path.resolve(__dirname,'..'),dir=path.join(root,'private');
 const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8').replace(/^\uFEFF/,''));
 const source=read(process.argv[2]||'contract-source-2026-12-23');
@@ -41,7 +42,7 @@ for(const [id,p] of Object.entries(catalog))if(positions.has(p.position)&&p.acti
 // The 2026 roster is evidence for reconciliation, not a source of 2027 rights.
 // One-year deals/defaults expire; waiver/FA rentals never become contracts.
 // Keep historical winning bids as market context but never expose a rental's current roster.
-const directory=[...eligible].map(id=>{const p=catalog[id],d=awards.get(id);assert.ok(p||d,`Missing catalog entry ${id}`);const position=p?.position||d.position;return {id,name:p?.full_name||d?.name||`${p.first_name||''} ${p.last_name||''}`.trim()||id,position,nflTeam:p?.team||d?.nflTeam||'',priorBidCents:d?.salaryCents??null,priorStatus:multi.has(id)?null:d?'2026 deal expired':rostered.has(id)?'2026 rental':null,searchRank:Number.isFinite(p?.search_rank)?p.search_rank:null,headshot:/^\d+$/.test(id)};});
+const directory=[...eligible].map(id=>{const p=catalog[id],d=awards.get(id);assert.ok(p||d,`Missing catalog entry ${id}`);const position=p?.position||d.position;return {id,name:p?.full_name||d?.name||`${p.first_name||''} ${p.last_name||''}`.trim()||id,position,nflTeam:p?.team||d?.nflTeam||'',priorBidCents:d?.salaryCents??null,priorStatus:multi.has(id)?null:d?'2026 deal expired':rostered.has(id)?'2026 rental':null,searchRank:Number.isFinite(p?.search_rank)?p.search_rank:null,headshot:/^\d+$/.test(id),birthDate:position==='DEF'?null:birthDate(p)};});
 const released=contracts.filter(c=>c.releaseYear).length,uncontracted=directory.length-active.length;
 assert.equal(directory.filter(p=>active.some(c=>c.playerId===p.id)).length,active.length);
 const futureContracts=contracts.filter(c=>c.endYear>=2027);

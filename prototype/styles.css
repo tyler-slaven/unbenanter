@@ -294,6 +294,8 @@ dialog{background:var(--surface)}
 .pool-context{padding:8px 13px;font-size:11px;line-height:1.45}
 .pool-result-heading{min-height:36px;padding:5px 13px}
 .pool-result-heading .text-button{min-height:36px}
+.pool-age-note{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.player-age{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pool-card .pool-match-note{padding:7px 13px;font-size:12px}
 .inventory-table td,.roster-table td{padding-top:6px;padding-bottom:6px}
 .inventory-table th,.roster-table th{padding-top:8px;padding-bottom:8px}

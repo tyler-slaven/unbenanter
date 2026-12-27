@@ -54,3 +54,7 @@ For commissioner review, place a verified export in the ignored file `private/fa
 ### Player-first UI (December 27)
 
 Auction search and position, availability, and sort controls stay visible while scrolling. Search identifies matches beyond the active filters and permits an explicit expansion. Results load in 50-player batches rather than numbered pages. Historical bids remain labeled as such; the projected-value column appears only with a valid season benchmark. The default contract roster sorts by position, showing annual salary and the final guaranteed season, with the per-season obligation breakdown and available cap totals in an expandable Cap forecast. Cut previews, conditional rights, and dead-cap detail remain available. On phone and tablet widths the existing primary navigation sits at the bottom; no new runtime dependencies or ledger changes. Browser tests cover 1280, 390, and 320px widths, sticky controls, result expansion, position sorting, forecast disclosure, and cut cancellation.
+
+### Player age
+
+Player identity includes age on September 1 of the selected season, from Sleeper's exact birth date matched by player ID. Unknown, invalid, and team-defense ages are omitted, never inferred from a stale current-age field. Both player lists support youngest-first sorting, with unknown ages last. Birth dates are optional catalog metadata, not part of contract accounting. Historical and locked inventory can reuse the current catalog's immutable birth date.

@@ -34,7 +34,7 @@
       const position = team.id===1 ? named[i][1] : positions[i%positions.length];
       const end = i%3===0 || i%5===0 ? 2028 : 2027;
       const option = end===2028 && (i%5===0);
-      directory.push({id,name,position});
+      directory.push({id,name,position,birthDate:`${2004-next%11}-${next%2?'03':'10'}-15`});
       contracts.push({id:`c${next}`,playerId:id,teamId:team.id,startYear:2026,endYear:end,salaryCents:salaries[i]*100,optionYear:option?2029:null,releaseYear:null});
     }
     if(team.dead) charges.push({id:`seed-${team.id}`,teamId:team.id,year:2027,cents:team.dead,player:'Prior release',reason:'Dead cap'});
@@ -45,7 +45,7 @@
   ];
   for(let i=0;i<free.length;i++) {
     const [name,position]=free[i], id=`p${++next}`;
-    directory.push({id,name,position});
+    directory.push({id,name,position,birthDate:i===0?'2002-09-02':i===free.length-1?null:`${2004-i%11}-${i%2?'03':'10'}-15`});
     // Some players were on one-year deals; the rest have no contractual acquisition.
     if(i<8) contracts.push({id:`c${next}`,playerId:id,teamId:(i%12)+1,startYear:2026,endYear:2026,salaryCents:(i+1)*100,optionYear:null,releaseYear:null});
   }
