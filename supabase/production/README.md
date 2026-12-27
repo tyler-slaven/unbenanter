@@ -13,6 +13,11 @@ The base contract-cut schema and read-snapshot, franchise-claims, commissioner-a
 
 Add the production Discord redirect to the existing Discord application without removing the development redirect: `https://vsjundbwlwzibezvgtdh.supabase.co/auth/v1/callback`. Enable Discord in the production project's Auth settings with the existing client ID and secret. Set production site URL and redirect allowlist to the clean root URL; do not allow localhost or wildcards. Allow signups and require verified accounts. Preserve Discord sign-in.
 
+### Discord accounts without email
+
+Apply `supabase/spikes/discord-without-email.sql` before enabling Discord’s **Allow users without an email** provider setting. The backend now accepts either a verified email or a Supabase-managed Discord identity with a nonempty provider account ID, and rejects anonymous accounts. It does not trust editable user metadata. The claim queue displays the Discord name and stable ID, and an email only when confirmed. Commissioner approval remains mandatory; the provider login alone does not validate league Discord server membership. Keep email confirmation and OTP enabled for email sign-in. A manager who created a separate email account must not claim the same franchise from a second Discord account; reconcile the duplicate identities before moving membership.
+
+
 ### Passwordless email verification (2026-12-25)
 
 Use a dedicated free league Gmail account, not the commissioner's personal mailbox. The Supabase default mail service only supports authorized project team recipients. Enable email sign-in only after each environment's delivery settings are configured (`emailEnabled` in `prototype/auth.js` for development and `production-config.js` for production). Verify live delivery and redemption before opening the league. On 2026-12-25, development delivered a code and authenticated a verified email account; production SMTP, provider and templates were confirmed configured by the commissioner and the client flag was enabled for prelaunch delivery testing. The commissioner subsequently confirmed that production Discord and six-digit email sign-in worked. Do not expose an unconfigured email flow.

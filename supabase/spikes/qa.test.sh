@@ -9,14 +9,15 @@ psql=(psql -X -v ON_ERROR_STOP=1)
 create role anon nologin;
 create role authenticated nologin;
 create schema auth;
-create table auth.users(id uuid primary key,aud text,role text,email text,email_confirmed_at timestamptz,created_at timestamptz,updated_at timestamptz,is_anonymous boolean not null default false);
+create table auth.users(id uuid primary key,aud text,role text,email text,email_confirmed_at timestamptz,created_at timestamptz,updated_at timestamptz,is_anonymous boolean not null default false,raw_user_meta_data jsonb not null default '{}'::jsonb);
+create table auth.identities(provider_id text not null, user_id uuid not null references auth.users(id) on delete cascade, identity_data jsonb not null default '{}'::jsonb, provider text not null, unique(provider,provider_id));
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to anon,authenticated;
 grant execute on function auth.uid() to anon,authenticated;
 SQL
 "${psql[@]}" -f contract-cut.sql
 "${psql[@]}" -f contract-cut.test.sql
-for migration in read-snapshot franchise-claims commissioner-actions season-controls auction-import contract-terms offseason-review; do
+for migration in read-snapshot franchise-claims commissioner-actions season-controls auction-import contract-terms offseason-review discord-without-email; do
   "${psql[@]}" -f "$migration.sql"
 done
 node seed-dev.cjs | "${psql[@]}"
@@ -66,6 +67,7 @@ SQL
 "${psql[@]}" -f ../production/launch-grants.sql
 "${psql[@]}" -f ../production/launch-permissions.test.sql
 "${psql[@]}" -c "update ledger_spike.production_gate set data_ready=true,launch_open=true where id"
+"${psql[@]}" -f discord-without-email.test.sql
 for fixture in franchise-claims commissioner-actions season-controls; do
   "${psql[@]}" -f "$fixture.test.sql"
 done
