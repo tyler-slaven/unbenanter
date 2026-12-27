@@ -16,9 +16,9 @@ begin
   insert into ledger_spike.team(id,name,initials,color)
     select id,name,initials,color from jsonb_to_recordset(f->'teams') x(id integer,name text,initials text,color text);
   insert into ledger_spike.team_season(team_id,year,sleeper_roster_id) select id,2026,id from ledger_spike.team;
-  insert into ledger_spike.player(id,name,position,nfl_team,prior_bid_cents,prior_status,search_rank,headshot)
-    select id,name,position,"nflTeam","priorBidCents","priorStatus","searchRank",headshot
-    from jsonb_to_recordset(f->'players') x(id text,name text,position text,"nflTeam" text,"priorBidCents" integer,"priorStatus" text,"searchRank" integer,headshot boolean);
+  insert into ledger_spike.player(id,name,position,nfl_team,prior_bid_cents,prior_status,search_rank,headshot,birth_date)
+    select id,name,position,"nflTeam","priorBidCents","priorStatus","searchRank",headshot,case when position <> 'DEF' then "birthDate" end
+    from jsonb_to_recordset(f->'players') x(id text,name text,position text,"nflTeam" text,"priorBidCents" integer,"priorStatus" text,"searchRank" integer,headshot boolean,"birthDate" date);
   insert into ledger_spike.contract(id,player_id,rights_team_id,first_year,salary_cents,term,rookie,option_status,released_year,source_draft_ref,source_pick_no)
     select id,player_id,rights_team_id,first_year,salary_cents,term,rookie,option_status,released_year,f->>'draftRef',source_pick_no
     from jsonb_to_recordset(f->'contracts') x(id uuid,player_id text,rights_team_id integer,first_year integer,salary_cents integer,term integer,rookie boolean,option_status text,released_year integer,source_pick_no integer);
