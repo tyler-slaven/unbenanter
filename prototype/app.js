@@ -111,22 +111,30 @@
     return {games:row[0],points:row[1],ppg:row[1]/row[0]};
   }
   const numericCompare=(a,b,ascending=false)=>a==null?b==null?0:1:b==null?-1:ascending?a-b:b-a;
-  const effectivePoolSort=(set,history=previousStats())=>{
-    const key=state.poolSort.replace(/-asc$/,'');
-    return state.poolSort==='auto'||key==='projection'&&!set||['ppg','games','points'].includes(key)&&!history?(set?'projection':'bid'):state.poolSort;
-  };
-  function poolSortOptions(projection,history,previous){
-    const pairs=[...(projection?[[ 'projection',state.year+' value']]:[]),...(previous?[['bid','2026 bid']]:[]),...(history?[['ppg',history.season+' PPG'],['points',history.season+' points'],['games',history.season+' games']]:[]),['salary','Salary']];
-    return [...pairs.flatMap(([key,label])=>[[key,label+' ↓'],[key+'-asc',label+' ↑']]),...(!previous?[['bid','Default order']]:[]),['age','Age: youngest'],['name','Name: A–Z'],['name-desc','Name: Z–A']];
+  const poolSortKey=sort=>sort.replace(/-(asc|desc)$/,'');
+  const poolSortAscending=sort=>['age','name'].includes(sort)||sort.endsWith('-asc');
+  const poolSortValue=(key,asc)=>['age','name'].includes(key)?key+(asc?'':'-desc'):key+(asc?'-asc':'');
+  const poolDefaultAscending=key=>['age','name'].includes(key);
+  function poolSortMetrics(projection,history,previous){
+    return [
+      {key:'projection',label:state.year+' projected value',short:state.year+' value',disabled:!projection,note:'Pending'},
+      {key:'bid',label:'2026 auction bid',short:'2026 bid',disabled:!previous,note:'Unavailable'},
+      ...(history?[{key:'ppg',label:history.season+' points per game',short:history.season+' PPG'},{key:'points',label:history.season+' total points',short:history.season+' points'},{key:'games',label:history.season+' games played',short:history.season+' GP'}]:[]),
+      {key:'age',label:'Age',short:'Age'},
+      {key:'name',label:'Player name',short:'Name'},
+      {key:'salary',label:'Annual salary',short:'Salary',disabled:state.poolStatus==='available',note:'Contracted players only'}
+    ];
   }
-  function poolCompare(a,b,set){
-    const sort=effectivePoolSort(set);
-    const key=sort.replace(/-asc$/,''),asc=sort.endsWith('-asc');
+  function effectivePoolSort(set,history,previous){
+    const metric=poolSortMetrics(set,history,previous).find(m=>m.key===poolSortKey(state.poolSort));
+    return metric&&!metric.disabled?state.poolSort:set?'projection':previous?'bid':'name';
+  }
+  function poolCompare(a,b,set,history,sort){
+    const key=poolSortKey(sort),asc=poolSortAscending(sort);
     if(key==='projection')return numericCompare(projectionCents(a,set),projectionCents(b,set),asc)||a.name.localeCompare(b.name);
-    if(['ppg','games','points'].includes(key))return numericCompare(playerProduction(a)?.[key],playerProduction(b)?.[key],asc)||a.name.localeCompare(b.name);
-    if(sort==='age')return compareAge(a,b);
-    if(sort==='name')return a.name.localeCompare(b.name);
-    if(sort==='name-desc')return b.name.localeCompare(a.name);
+    if(['ppg','games','points'].includes(key))return numericCompare(playerProduction(a,history)?.[key],playerProduction(b,history)?.[key],asc)||a.name.localeCompare(b.name);
+    if(key==='age')return numericCompare(playerAge(a),playerAge(b),asc)||a.name.localeCompare(b.name);
+    if(key==='name')return asc?a.name.localeCompare(b.name):b.name.localeCompare(a.name);
     if(key==='salary')return numericCompare(a.contract?.salaryCents,b.contract?.salaryCents,asc)||a.name.localeCompare(b.name);
     return numericCompare(a.priorBidCents,b.priorBidCents,asc)||(a.searchRank??999999)-(b.searchRank??999999)||a.name.localeCompare(b.name);
   }
@@ -299,15 +307,53 @@
     const locked=Boolean(seasonInfo()?.lockedInventory),personal=myTeamId()&&stats(myTeamId()),projection=auctionValueSet(),history=previousStats();
     const statuses=[['available','Available'],['retained','Retained'],['conditional','Conditional'],['all','All']];
     return `<div class="page-heading pool-heading"><div><h1>${state.year} auction pool</h1><div class="pool-outlook" aria-label="Auction outlook"><span><strong>${count('available').toLocaleString('en-US')}</strong> ${locked?'available at lock':'available'}</span><span><strong>${fmt(personal?personal.space:data.teams.reduce((a,t)=>a+stats(t.id).space,0))}</strong> ${personal?'your auction budget':'league auction budget'}${personal?` &middot; <a class="table-link" href="#my-team">${personal.slots} open spots</a>`:''}</span></div></div></div>
-      <section class="card pool-card"><div class="pool-sticky"><div class="search-toolbar"><div class="pool-search-tools"><label class="pool-search-label"><span class="sr-only">Find a player</span><input id="pool-search" class="search" type="search" placeholder="Search player or NFL team" aria-label="Search players" value="${esc(state.query)}"></label><label class="pool-nfl-filter"><input id="pool-nfl-only" type="checkbox" ${state.nflOnly?'checked':''}> NFL teams</label></div><div class="position-control"><div class="position-pills" role="group" aria-label="Filter position">${[['all','ALL'],...positions.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-pool-position="${v}" aria-pressed="${state.position===v}"${v==='all'?' aria-label="All positions"':''}>${l}</button>`).join('')}</div></div><div class="pool-refinements"><div class="tabs pool-status-tabs" role="group" aria-label="Availability">${statuses.map(([v,l])=>`<button type="button" aria-pressed="${state.poolStatus===v}" class="tab ${state.poolStatus===v?'active':''}" data-pool-status="${v}">${l} <small>${(v==='all'?pool.length:count(v)).toLocaleString('en-US')}</small></button>`).join('')}</div><label class="pool-status-label"><span class="sr-only">Availability</span><select id="pool-availability" class="select" aria-label="Availability">${statuses.map(([v,l])=>`<option value="${v}" ${state.poolStatus===v?'selected':''}>${l}</option>`).join('')}</select></label><label class="pool-sort-label"><span class="sr-only">Sort by</span><select id="pool-sort" class="select" aria-label="Sort players">${poolSortOptions(projection,history,previous).map(([v,l])=>`<option value="${v}" ${effectivePoolSort(projection,history)===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div></div>
-      <div id="pool-results" tabindex="-1"></div></section>`;
+      <section class="card pool-card"><div class="pool-sticky"><div class="search-toolbar"><div class="pool-search-tools"><label class="pool-search-label"><span class="sr-only">Find a player</span><input id="pool-search" class="search" type="search" placeholder="Search player or NFL team" aria-label="Search players" value="${esc(state.query)}"></label><label class="pool-nfl-filter"><input id="pool-nfl-only" type="checkbox" ${state.nflOnly?'checked':''}> NFL teams</label></div><div class="position-control"><div class="position-pills" role="group" aria-label="Filter position">${[['all','ALL'],...positions.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-pool-position="${v}" aria-pressed="${state.position===v}"${v==='all'?' aria-label="All positions"':''}>${l}</button>`).join('')}</div></div><div class="pool-refinements"><div class="tabs pool-status-tabs" role="group" aria-label="Availability">${statuses.map(([v,l])=>`<button type="button" aria-pressed="${state.poolStatus===v}" class="tab ${state.poolStatus===v?'active':''}" data-pool-status="${v}">${l} <small>${(v==='all'?pool.length:count(v)).toLocaleString('en-US')}</small></button>`).join('')}</div><label class="pool-status-label"><span class="sr-only">Availability</span><select id="pool-availability" class="select" aria-label="Availability">${statuses.map(([v,l])=>`<option value="${v}" ${state.poolStatus===v?'selected':''}>${l}</option>`).join('')}</select></label><button type="button" id="pool-sort" class="pool-sort-trigger" aria-label="Sort players" aria-haspopup="dialog" aria-describedby="pool-sort-current"><span class="pool-sort-icon" aria-hidden="true">&#8645;</span><span id="pool-sort-current" class="pool-sort-current">${poolSortButtonLabel(projection,history,previous)}</span><span class="pool-sort-chevron" aria-hidden="true">&#8964;</span></button></div></div></div>
+      <div id="pool-results" tabindex="-1"></div></section><dialog id="pool-sort-dialog" class="pool-sort-dialog" aria-labelledby="pool-sort-title"></dialog>`;
   }
   function poolDataInfo(projection,history,previous){
     return `<details class="pool-data-info"><summary>Data info</summary><div class="pool-data-panel"><p class="pool-context"><strong>${state.year} projected values:</strong> ${projection?`Updated ${esc(projection.asOf)}. Baseline, not keeper-adjusted.`:'Awaiting '+state.year+' values.'} <a class="table-link" href="${fantasyProsUrl}" target="_blank" rel="noopener noreferrer">FantasyPros</a> (12 teams, 0.5 PPR, $200). ${previous?'2026 bids are historical. ':''}${projection?'':'Incoming rookies will be added when available.'}${history?`<br><strong>${history.season} production:</strong> ${history.source==='FantasyPros'?'<a class="table-link" href="https://www.fantasypros.com/nfl/stats/" target="_blank" rel="noopener noreferrer">FantasyPros</a>':'Illustrative data'} &middot; standard half-PPR (not custom league scoring) ${history.seasonComplete?'season totals':'through '+esc(history.asOf)+' (season in progress)'}. PPG = points per game; GP = games played. Missing data is shown as &ndash;.`:''} <br><strong>Age:</strong> on September 1, ${state.year}.</p></div></details>`;
   }
-  function poolColumnSort(key,label,projection){
-    const active=effectivePoolSort(projection),selected=active===key||active===key+'-asc';
-    return `<th role="columnheader" scope="col" class="number"${selected?` aria-sort="${active.endsWith('-asc')?'ascending':'descending'}"`:''}><button type="button" class="sort ${selected?'active':''}" data-pool-sort="${key}" aria-label="Sort by ${esc(label)}">${esc(label)}${selected?(active.endsWith('-asc')?' ↑':' ↓'):''}</button></th>`;
+  function poolSortButtonLabel(projection,history,previous){
+    const sort=effectivePoolSort(projection,history,previous),metric=poolSortMetrics(projection,history,previous).find(m=>m.key===poolSortKey(sort));
+    const direction=poolSortKey(sort)==='name'?(poolSortAscending(sort)?'A-Z':'Z-A'):(poolSortAscending(sort)?'&uarr;':'&darr;');
+    return esc(metric.short)+' '+direction;
+  }
+  function openPoolSort(){
+    const sheet=$('#pool-sort-dialog'),projection=auctionValueSet(),history=previousStats(),previous=allPool().some(p=>p.priorBidCents!=null);
+    const sort=effectivePoolSort(projection,history,previous),key=poolSortKey(sort);
+    sheet.innerHTML='<div class="pool-sort-sheet"><div class="pool-sort-heading"><h2 id="pool-sort-title">Sort by</h2><button type="button" class="pool-sort-close" data-pool-sort-close aria-label="Close sorting">&times;</button></div><div class="pool-sort-choices" role="group" aria-label="Sort metric">'+poolSortMetrics(projection,history,previous).map(m=>'<button type="button" class="pool-sort-choice" data-pool-metric="'+m.key+'" aria-pressed="'+(m.key===key)+'" '+(m.disabled?'disabled':'')+'><span class="pool-sort-radio" aria-hidden="true"></span><span>'+esc(m.label)+'</span>'+(m.disabled?'<small>'+esc(m.note)+'</small>':'')+'</button>').join('')+'</div><div class="pool-sort-directions" role="group" aria-label="Sort direction"><button type="button" data-pool-direction="asc"></button><button type="button" data-pool-direction="desc"></button></div><button type="button" class="button primary pool-sort-apply" data-pool-sort-apply>Apply sort</button></div>';
+    updatePoolSortSheet(key,poolSortAscending(sort));
+    sheet.showModal();
+    sheet.querySelector('[data-pool-metric][aria-pressed="true"]')?.focus();
+  }
+  function updatePoolSortSheet(key,asc){
+    const sheet=$('#pool-sort-dialog');
+    sheet.dataset.sort=poolSortValue(key,asc);
+    sheet.querySelectorAll('[data-pool-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.poolMetric===key)));
+    const labels=key==='name'?['A to Z','Z to A']:key==='age'?['Youngest first','Oldest first']:['Low to high','High to low'];
+    const first=sheet.querySelector('[data-pool-direction="asc"]'),second=sheet.querySelector('[data-pool-direction="desc"]');
+    first.textContent='\u2191 '+labels[0];second.textContent='\u2193 '+labels[1];
+    first.setAttribute('aria-pressed',String(asc));second.setAttribute('aria-pressed',String(!asc));
+  }
+  function poolColumnSort(key,label,sort){
+    const selected=poolSortKey(sort)===key,asc=poolSortAscending(sort);
+    return '<th role="columnheader" scope="col"'+(key==='name'?'':' class="number"')+(selected?' aria-sort="'+(asc?'ascending':'descending')+'"':'')+'><button type="button" class="sort '+(selected?'active':'')+'" data-pool-sort="'+key+'" aria-label="Sort by '+esc(label)+'">'+esc(label)+(selected?(asc?' &uarr;':' &darr;'):'')+'</button></th>';
+  }
+  function poolMobileMetric(p,perf,projection,history,previous,sort,showContract){
+    const active=poolSortKey(sort),values={
+      projection:[state.year+' value',projectionCents(p,projection)==null?null:fmt(projectionCents(p,projection))],
+      bid:['2026 bid',p.priorBidCents==null?null:fmt(p.priorBidCents)],
+      ppg:[(history?.season??state.year-1)+' PPG',perf?.ppg.toFixed(1)],
+      points:[(history?.season??state.year-1)+' points',perf?.points.toFixed(1)],
+      games:['Games played',perf?.games],
+      age:['Age',playerAge(p)],
+      salary:['Annual salary',p.contract?fmt(p.contract.salaryCents):null]
+    };
+    // For alphabetical ordering the player name is already prominent.
+    const primary=active==='name'?(projection?'projection':previous?'bid':history?'ppg':'age'):active;
+    const [label,value]=values[primary];
+    const secondary=[...(projection?['projection']:[]),...(previous?['bid']:[]),...(showContract&&p.contract?['salary']:[])].filter(key=>key!==primary&&values[key][1]!=null);
+    return '<td role="cell" class="pool-mobile-metric"><span class="pool-metric-label">'+esc(label)+'</span><strong class="pool-metric-value">'+(value==null?'&ndash;':esc(String(value)))+'</strong>'+secondary.map(key=>'<small class="pool-metric-secondary">'+esc(values[key][0])+' <b>'+esc(String(values[key][1]))+'</b></small>').join('')+'</td>';
   }
   function renderPoolList(){
     const holder=$('#pool-results');if(!holder)return;
@@ -318,22 +364,22 @@
     // Preserve the active filters: explicitly disclose matches beyond them.
     const extras=matching.length-within.length,otherFilters=searched.length-matching.length;
     const crossStatus=Boolean(q&&!within.length&&extras),effective=crossStatus?'all':state.poolStatus;
-    const pool=(crossStatus?matching:within).sort((a,b)=>poolCompare(a,b,projection)),showContract=effective!=='available';
+    const sort=effectivePoolSort(projection,history,previous),activeMetric=poolSortKey(sort),pool=(crossStatus?matching:within).sort((a,b)=>poolCompare(a,b,projection,history,sort)),showContract=effective!=='available';
+    const sortLabel=$('.pool-sort-current');if(sortLabel)sortLabel.innerHTML=poolSortButtonLabel(projection,history,previous);
     const size=50,pages=Math.max(1,Math.ceil(pool.length/size));state.page=Math.max(1,Math.min(pages,state.page));
     const items=pool.slice(0,state.page*size),label={available:'Available',conditional:'Conditional',retained:'Retained'};
     const outside=q?(crossStatus?otherFilters:extras+otherFilters):0;
     const note=crossStatus?`No ${esc(label[state.poolStatus].toLowerCase())} matches. Showing matching players with other statuses.`:'';
     const other=note||outside?`<div class="pool-match-note" role="status"><span>${note}${note&&outside?' ':''}${outside?outside+' match'+(outside===1?'':'es')+' outside '+(otherFilters?'your current filters.':'this availability filter.'):''}</span>${outside?'<button type="button" class="text-button" data-pool-broaden>Show all matches</button>':''}</div>`:'';
-    holder.innerHTML=`<div class="pool-result-heading"><strong role="status" aria-live="polite">${pool.length.toLocaleString('en-US')} player${pool.length===1?'':'s'}${q?' found':''}</strong>${poolDataInfo(projection,history,previous)}${state.query||state.nflOnly||state.position!=='all'||state.poolStatus!=='available'||state.poolSort!=='auto'?'<button type="button" class="text-button" data-pool-reset>Clear filters</button>':''}</div>${other}<div class="table-wrap pool-wrap" tabindex="0" role="region" aria-label="Auction inventory"><table class="inventory-table responsive-table" role="table" aria-label="Auction inventory"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Player</th><th role="columnheader" scope="col">${showContract?'Availability':'Status'}</th>${history?poolColumnSort('ppg',history.season+' PPG',projection)+poolColumnSort('games','GP',projection):''}${projection?poolColumnSort('projection',state.year+' value',projection):''}${previous?poolColumnSort('bid','2026 bid',projection):''}${showContract?'<th role="columnheader" scope="col">Contract holder</th>'+poolColumnSort('salary','Salary',projection):''}</tr></thead><tbody role="rowgroup">${items.length?items.map(p=>{
+    holder.innerHTML=`<div class="pool-result-heading"><strong role="status" aria-live="polite">${pool.length.toLocaleString('en-US')} player${pool.length===1?'':'s'}${q?' found':''}</strong>${poolDataInfo(projection,history,previous)}${state.query||state.nflOnly||state.position!=='all'||state.poolStatus!=='available'||state.poolSort!=='auto'?'<button type="button" class="text-button" data-pool-reset>Clear filters</button>':''}</div>${other}<div class="table-wrap pool-wrap" tabindex="0" role="region" aria-label="Auction inventory"><table class="inventory-table responsive-table" role="table" aria-label="Auction inventory"><thead role="rowgroup"><tr role="row">${poolColumnSort('name','Player',sort)}${poolColumnSort('age','Age',sort)}<th role="columnheader" scope="col">${showContract?'Availability':'Status'}</th>${history?poolColumnSort('ppg',history.season+' PPG',sort)+poolColumnSort('points','PTS',sort)+poolColumnSort('games','GP',sort):''}${projection?poolColumnSort('projection',state.year+' value',sort):''}${previous?poolColumnSort('bid','2026 bid',sort):''}${showContract?'<th role="columnheader" scope="col">Contract holder</th>'+poolColumnSort('salary','Salary',sort):''}<th class="pool-mobile-metric" scope="col">Sort value</th></tr></thead><tbody role="rowgroup">${items.length?items.map(p=>{
       const perf=playerProduction(p,history),missing='<span class="quiet" aria-label="Not available">&ndash;</span>';
-      return `<tr role="row" class="pool-row ${p.contract?'has-contract':'no-contract'}${projection?' with-projection':''}${previous?' with-bid':''}"><td role="cell" class="pool-player">${playerIdentity(p)}${history?`<small class="pool-mobile-production">${perf?`${perf.ppg.toFixed(1)} PPG &middot; ${perf.games} GP`:'PPG &ndash; &middot; GP &ndash;'}</small>`:''}</td><td role="cell" class="pool-availability">${showContract?badge(label[p.availability],p.availability):''}<small class="player-meta">${esc(p.reason)}</small></td>${history?`<td role="cell" class="number pool-ppg">${perf?perf.ppg.toFixed(1):missing}</td><td role="cell" class="number pool-games">${perf?perf.games:missing}</td>`:''}${projection?`<td role="cell" class="number pool-projection"><span class="mobile-label">${state.year} value</span>${projectionCents(p,projection)==null?'<span class="quiet">Not rated</span>':fmt(projectionCents(p,projection))}</td>`:''}${previous?`<td role="cell" class="number pool-bid"><span class="mobile-label">2026 bid</span>${p.priorBidCents==null?'<span class="quiet">No bid</span>':fmt(p.priorBidCents)}</td>`:''}${showContract?`<td role="cell" class="pool-owner"><span class="mobile-label">Contract holder</span>${p.contract?`<a class="table-link" href="#teams/${p.contract.teamId}">${esc(team(p.contract.teamId).name)}</a><small class="player-meta">Through ${p.contract.endYear}${p.contract.optionYear?` &middot; ${p.contract.optionYear} option`:''}</small>`:'-'}</td><td role="cell" class="number pool-salary"><span class="mobile-label">Annual salary</span>${p.contract?fmt(p.contract.salaryCents):'-'}</td>`:''}</tr>`;
-    }).join(''):`<tr role="row"><td role="cell" colspan="${2+(history?2:0)+(previous?1:0)+(projection?1:0)+(showContract?2:0)}" class="empty">No players match these filters. Try another name or position.</td></tr>`}</tbody></table></div><div class="legend-row pool-pagination"><span class="pagination-info">Showing ${items.length.toLocaleString('en-US')} of ${pool.length.toLocaleString('en-US')} players</span>${items.length<pool.length?`<button class="button secondary" type="button" data-page="more">Load ${Math.min(size,pool.length-items.length)} more</button>`:''}</div>`;
+      return `<tr role="row" class="pool-row ${p.contract?'has-contract':'no-contract'}${projection?' with-projection':''}${previous?' with-bid':''}"><td role="cell" class="pool-player">${playerIdentity(p)}${history?`<small class="pool-mobile-production">${[activeMetric!=='ppg'?(perf?perf.ppg.toFixed(1)+' PPG':'PPG &ndash;'):'',activeMetric!=='games'?(perf?perf.games+' GP':'GP &ndash;'):''].filter(Boolean).join(' &middot; ')}</small>`:''}</td><td role="cell" class="number pool-age">${playerAge(p)??missing}</td><td role="cell" class="pool-availability">${showContract?badge(label[p.availability],p.availability):''}<small class="player-meta">${esc(p.reason)}</small></td>${history?`<td role="cell" class="number pool-ppg">${perf?perf.ppg.toFixed(1):missing}</td><td role="cell" class="number pool-points">${perf?perf.points.toFixed(1):missing}</td><td role="cell" class="number pool-games">${perf?perf.games:missing}</td>`:''}${projection?`<td role="cell" class="number pool-projection"><span class="mobile-label">${state.year} value</span>${projectionCents(p,projection)==null?'<span class="quiet">Not rated</span>':fmt(projectionCents(p,projection))}</td>`:''}${previous?`<td role="cell" class="number pool-bid"><span class="mobile-label">2026 bid</span>${p.priorBidCents==null?'<span class="quiet">No bid</span>':fmt(p.priorBidCents)}</td>`:''}${showContract?`<td role="cell" class="pool-owner"><span class="mobile-label">Contract holder</span>${p.contract?`<a class="table-link" href="#teams/${p.contract.teamId}">${esc(team(p.contract.teamId).name)}</a><small class="player-meta">Through ${p.contract.endYear}${p.contract.optionYear?` &middot; ${p.contract.optionYear} option`:''}</small>`:'-'}</td><td role="cell" class="number pool-salary"><span class="mobile-label">Annual salary</span>${p.contract?fmt(p.contract.salaryCents):'-'}</td>`:''}${poolMobileMetric(p,perf,projection,history,previous,sort,showContract)}</tr>`;
+    }).join(''):`<tr role="row"><td role="cell" colspan="${3+(history?3:0)+(previous?1:0)+(projection?1:0)+(showContract?2:0)}" class="empty">No players match these filters. Try another name or position.</td></tr>`}</tbody></table></div><div class="legend-row pool-pagination"><span class="pagination-info">Showing ${items.length.toLocaleString('en-US')} of ${pool.length.toLocaleString('en-US')} players</span>${items.length<pool.length?`<button class="button secondary" type="button" data-page="more">Load ${Math.min(size,pool.length-items.length)} more</button>`:''}</div>`;
   }
   function refreshPoolFilters(){
     document.querySelectorAll('[data-pool-position]').forEach(p=>p.setAttribute('aria-pressed',String(p.dataset.poolPosition===state.position)));
     document.querySelectorAll('[data-pool-status]').forEach(p=>{const selected=p.dataset.poolStatus===state.poolStatus;p.setAttribute('aria-pressed',String(selected));p.classList.toggle('active',selected);});
-    const sort=$('#pool-sort'),status=$('#pool-availability'),nfl=$('#pool-nfl-only');
-    if(sort)sort.value=effectivePoolSort(auctionValueSet());
+    const status=$('#pool-availability'),nfl=$('#pool-nfl-only');
     if(status)status.value=state.poolStatus;
     if(nfl)nfl.checked=state.nflOnly;
     renderPoolList();
@@ -758,6 +804,7 @@
   });
   view.addEventListener('click',event=>{
     const info=$('.pool-data-info[open]');if(info?.open&&!info.contains(event.target))info.open=false;
+    if(event.target.id==='pool-sort-dialog'){event.target.close();return;}
     const button=event.target.closest('button');if(!button||button.disabled)return;
     if(button.hasAttribute('data-retry')){loadDatabase();return;}
     if(button.dataset.auth){accountAction(button.dataset.auth,button);return;}
@@ -767,7 +814,12 @@
     if(button.hasAttribute('data-dismiss-cut')){state.cutOutcome=null;render();return;}
     if(button.hasAttribute('data-pool-reset')){state.query='';state.position='all';state.poolStatus='available';state.poolSort='auto';state.nflOnly=false;state.page=1;render();$('#pool-search').focus?.();return;}
     if(button.hasAttribute('data-pool-broaden')){state.position='all';state.poolStatus='all';state.nflOnly=false;state.page=1;refreshPoolFilters();$('#pool-search').focus?.({preventScroll:true});return;}
-    if(button.dataset.poolSort){const key=button.dataset.poolSort;state.poolSort=effectivePoolSort(auctionValueSet())===key?key+'-asc':key;state.page=1;refreshPoolFilters();$('#pool-results [data-pool-sort="'+key+'"]')?.focus?.({preventScroll:true});return;}
+    if(button.id==='pool-sort'){openPoolSort();return;}
+    if(button.hasAttribute('data-pool-sort-close')){$('#pool-sort-dialog').close();return;}
+    if(button.dataset.poolMetric){const sheet=$('#pool-sort-dialog'),key=button.dataset.poolMetric;updatePoolSortSheet(key,poolSortKey(sheet.dataset.sort)===key?poolSortAscending(sheet.dataset.sort):poolDefaultAscending(key));return;}
+    if(button.dataset.poolDirection){updatePoolSortSheet(poolSortKey($('#pool-sort-dialog').dataset.sort),button.dataset.poolDirection==='asc');return;}
+    if(button.hasAttribute('data-pool-sort-apply')){const sheet=$('#pool-sort-dialog');state.poolSort=sheet.dataset.sort;sheet.close();state.page=1;refreshPoolFilters();$('#pool-sort')?.focus?.({preventScroll:true});return;}
+    if(button.dataset.poolSort){const key=button.dataset.poolSort,active=effectivePoolSort(auctionValueSet(),previousStats(),allPool().some(p=>p.priorBidCents!=null));state.poolSort=poolSortValue(key,poolSortKey(active)===key?!poolSortAscending(active):poolDefaultAscending(key));state.page=1;refreshPoolFilters();$('#pool-results [data-pool-sort="'+key+'"]')?.focus?.({preventScroll:true});return;}
     if(button.dataset.poolPosition){state.position=button.dataset.poolPosition;state.page=1;refreshPoolFilters();return;}
     if(button.dataset.poolStatus){state.poolStatus=button.dataset.poolStatus;state.page=1;refreshPoolFilters();return;}
     if(button.dataset.page==='more'){const first=state.page*50+1;state.page++;renderPoolList();const row=$('#pool-results tbody .pool-row:nth-child('+first+')');if(row){row.tabIndex=-1;row.focus?.({preventScroll:true});}return;}
@@ -783,7 +835,6 @@
     if(e.target.id==='roster-sort'){state.rosterSort=e.target.value;render();$('#roster-sort').focus?.();return;}
     if(e.target.id==='pool-nfl-only'){state.nflOnly=e.target.checked;state.page=1;refreshPoolFilters();return;}
     if(e.target.id==='pool-availability'){state.poolStatus=e.target.value;state.page=1;refreshPoolFilters();return;}
-    if(e.target.id==='pool-sort'){state.poolSort=e.target.value;state.page=1;refreshPoolFilters();}
     if(e.target.id==='team-picker'){state.team=Number(e.target.value);location.hash=`teams/${state.team}`;}
   });
   dialog.addEventListener('close',async()=>{
