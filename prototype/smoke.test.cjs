@@ -235,7 +235,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
   const valuePage=screen({mode:'review',session,reviewSnapshot:projected,hash:'#pool'});await tick();
   const valueTable=valuePage.node('#pool-results').innerHTML;
   assert.match(valuePage.node('#pool-results').innerHTML,/Updated 2027-05-01/);
-  assert.match(valuePage.node('#view').innerHTML,/2027 value ↓/);
+  assert.match(valuePage.node('#view').innerHTML,/2027 value &darr;/);
   assert.match(valueTable,/data-pool-sort="projection"/);assert.match(valueTable,/2026 bid/);
   assert.ok(valueTable.indexOf('Waiver Rental')<valueTable.indexOf('Expired One Year')&&valueTable.indexOf('Expired One Year')<valueTable.indexOf('Unrated Player'),'default sort: projected value, including zero, then missing values');
   assert.match(valueTable,/\$30/);assert.match(valueTable,/\$0/);assert.match(valueTable,/Not rated/);
