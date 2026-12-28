@@ -453,3 +453,15 @@ dialog{background:var(--surface)}
   .pool-nfl-filter{font-size:10px;gap:4px}
   .pool-search-tools .search{padding-left:8px;padding-right:8px;font-size:13px}
 }
+
+/* Keep data-source details at hand without consuming player-list space. */
+.pool-result-heading{position:relative;gap:8px}
+.pool-data-info{margin-left:auto;flex-shrink:0}
+.pool-data-info summary{list-style:none;display:flex;align-items:center;gap:4px;min-height:36px;color:var(--accent);font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+.pool-data-info summary::-webkit-details-marker{display:none}
+.pool-data-info summary:after{content:'▾';font-size:12px}
+.pool-data-info[open] summary:after{content:'▴'}
+.pool-data-info summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.pool-data-panel{position:absolute;top:100%;right:10px;z-index:3;width:min(520px,calc(100% - 20px));padding:12px 14px;background:var(--surface);border:1px solid var(--line-strong);border-radius:9px;box-shadow:0 5px 18px #0003}
+.pool-data-panel .pool-context,.pool-card .pool-data-panel .pool-context{margin:0;padding:0;font-size:12px;line-height:1.5;color:var(--muted)}
+@media(max-width:370px){.pool-result-heading{gap:6px}.pool-data-info summary{font-size:11px}}
