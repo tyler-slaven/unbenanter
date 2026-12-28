@@ -35,7 +35,15 @@ const port=0;
         const all=group.getByRole('button',{name:'All positions'}),rb=group.getByRole('button',{name:'RB',exact:true}),wr=group.getByRole('button',{name:'WR',exact:true});
         const rows=page.locator('#pool-results tbody tr.pool-row');
         const chooseStatus=async status=>width<=900?page.getByRole('combobox',{name:'Availability',exact:true}).selectOption(status):page.locator('[data-pool-status="'+status+'"]').click();
-        const sort=page.getByRole('combobox',{name:'Sort players'});
+        const sort=page.getByRole('button',{name:'Sort players'}),sheet=page.locator('#pool-sort-dialog');
+        const defaultSort=await sort.innerText();
+        const chooseSort=async(key,ascending)=>{
+          await sort.click();await sheet.waitFor({state:'visible'});
+          await sheet.locator('[data-pool-metric="'+key+'"]').click();
+          if(ascending!==undefined)await sheet.locator('[data-pool-direction="'+(ascending?'asc':'desc')+'"]').click();
+          await sheet.getByRole('button',{name:'Apply sort'}).click();
+          assert.equal(await sheet.isVisible(),false);
+        };
 
         const selected=async(button)=>{assert.equal(await button.getAttribute('aria-pressed'),'true');assert.equal(await group.locator('[aria-pressed=true]').count(),1)};
         const layout=async()=>{
@@ -80,23 +88,42 @@ const port=0;
           await group.getByRole('button',{name:'K',exact:true}).click();await selected(group.getByRole('button',{name:'K',exact:true}));
           await group.getByRole('button',{name:'DEF',exact:true}).click();await selected(group.getByRole('button',{name:'DEF',exact:true}));
           await all.click();await selected(all);
-          await page.getByRole('combobox',{name:'Sort players'}).selectOption('name');
+          await sort.click();
+          assert.ok(await sheet.isVisible());
+          assert.equal(await sheet.locator('[data-pool-metric=projection]').isEnabled(),false,'pending projections unavailable');
+          assert.equal(await sheet.locator('[data-pool-metric=salary]').isEnabled(),false,'available players have no salary');
+          const sheetBox=await sheet.boundingBox();
+          assert.ok(sheetBox&&sheetBox.x>=-1&&sheetBox.x+sheetBox.width<=width+1,'sort dialog fits viewport');
+          if(width<=900)assert.ok(Math.abs(sheetBox.y+sheetBox.height-667)<2,'mobile sort is a bottom sheet');
+          await sheet.locator('[data-pool-metric=age]').click();
+          await page.keyboard.press('Escape');
+          assert.equal(await sheet.isVisible(),false);
+          assert.equal(await sort.innerText(),defaultSort,'Escape does not apply selection');
+          await chooseSort('name',true);
+          assert.match(await sort.innerText(),/Name A-Z/);
           await chooseStatus('retained');assert.ok(await rows.count()>0);
           await page.getByRole('button',{name:'Clear filters'}).click();
           await selected(all);
         }
         // Historical production has a sortable value, games and a missing-data state.
         assert.ok(await rows.locator('.pool-ppg').count()>0);
-        await sort.selectOption('ppg');
+        await chooseSort('ppg',false);
         const ppgValues=await rows.locator('.pool-ppg').allTextContents();
         const numeric=ppgValues.filter(v=>Number.isFinite(Number(v))).map(Number);
         assert.ok(numeric.length>1&&numeric.every((v,i)=>!i||v<=numeric[i-1]));
-        await sort.selectOption('ppg-asc');
+        if(width<=900){
+          const metric=rows.first().locator('.pool-mobile-metric');
+          assert.ok(await metric.isVisible());
+          assert.match(await metric.innerText(),/2026 PPG/);
+          assert.equal(await metric.locator('.pool-metric-value').innerText(),ppgValues[0]);
+          assert.equal(await rows.first().locator('.pool-bid').isVisible(),false,'only active metric is prominent');
+        }
+        await chooseSort('ppg',true);
         const ascending=(await rows.locator('.pool-ppg').allTextContents()).filter(v=>Number.isFinite(Number(v))).map(Number);
         assert.ok(ascending.every((v,i)=>!i||v>=ascending[i-1]));
         if(width>900){
           await page.getByRole('button',{name:'Sort by 2026 PPG',exact:true}).click();
-          assert.equal(await sort.inputValue(),'ppg');
+          assert.match(await sort.innerText(),/2026 PPG/);
           assert.equal(await page.getByRole('columnheader').filter({has:page.getByRole('button',{name:'Sort by 2026 PPG',exact:true})}).getAttribute('aria-sort'),'descending');
         }else{
           assert.ok(await rows.first().locator('.pool-mobile-production').isVisible());
@@ -121,9 +148,23 @@ const port=0;
         await wr.click();await selected(wr);
         const topResult=await rows.first().boundingBox();assert.ok(topResult&&topResult.y>=-1&&topResult.y<(width<=900?600:900),'position change returns to the start of results');
         await page.getByRole('button',{name:'Clear filters'}).click();
-        await page.getByRole('combobox',{name:'Sort players'}).selectOption('age');
+        await chooseSort('age',true);
         const ages=await rows.locator('.player-age').allTextContents();
         assert.ok(ages.length>1&&ages.every((a,i)=>!i||Number(a.slice(4))>=Number(ages[i-1].slice(4))),'youngest-first age sort');
+        if(width<=900){assert.equal(await rows.first().locator('.pool-metric-label').innerText(),'Age');assert.equal(await rows.first().locator('.pool-metric-value').innerText(),ages[0].slice(4));}
+        await chooseSort('age',false);
+        const older=await rows.locator('.pool-age').allTextContents(),knownAges=older.filter(v=>Number.isFinite(Number(v))).map(Number);
+        assert.ok(knownAges.every((a,i)=>!i||a<=knownAges[i-1]),'oldest-first age sort');
+        await chooseSort('points',false);
+        const pts=(await rows.locator('.pool-points').allTextContents()).filter(v=>Number.isFinite(Number(v))).map(Number);
+        assert.ok(pts.length>1&&pts.every((v,i)=>!i||v<=pts[i-1]));
+        if(width<=900)assert.equal(await rows.first().locator('.pool-metric-value').innerText(),await rows.first().locator('.pool-points').textContent());
+        await chooseSort('games',false);
+        if(width<=900)assert.equal(await rows.first().locator('.pool-metric-label').innerText(),'Games played');
+        await chooseStatus('retained');await chooseSort('salary',false);
+        if(width<=900)assert.equal(await rows.first().locator('.pool-metric-label').innerText(),'Annual salary');
+        await chooseStatus('available');assert.equal(await sort.innerText(),defaultSort,'unavailable salary sort falls back');
+        await chooseSort('age',true);
         await page.getByRole('combobox',{name:'View season'}).selectOption('2028');
         await page.getByRole('searchbox',{name:'Search players'}).fill('Ashton Carter');
         assert.equal(await rows.first().locator('.player-age').innerText(),'Age 25');
